@@ -51,7 +51,7 @@ const $=s=>document.querySelector(s),vp=$('#vp'),W=$('#w'),sh=$('#sh');
 let root,sel=null,S=1,tx=0,ty=0,moved=false,pops=new Set(),map={},seq=Date.now();
 const nid=()=>'n'+(seq++);
 const HASRT=!!(window.claude&&window.claude.use&&document.getElementById('tpl'));
-let RO=false,CAN_ADD_CHILDREN=false,CAN_EDIT_MEMBERS=false,CAN_PRINT=false,ART=null,dirty=false,EMB={rev:0,root:null,pg:{}};
+let RO=false,CAN_ADD_CHILDREN=false,CAN_EDIT_MEMBERS=false,CAN_PRINT=false,CAN_IMPORT_EXPORT=false,ART=null,dirty=false,EMB={rev:0,root:null,pg:{}};
 function readDraft(){try{const d=JSON.parse(localStorage.getItem('draft2')||'null');if(d&&d.base===EMB.rev&&d.s)return JSON.parse(d.s)}catch(e){}
  if(EMB.rev===0){try{const s=localStorage.getItem('tree2');if(s)return JSON.parse(s)}catch(e){}}return null}
 function fixRoot(){root=root||{id:'r',name:'أحمد',kids:[]};if(!root.anc)root.anc=root.name==='أحمد'?['عامر','عيسى','ناصر','علي','محمد'].map((n,i)=>({id:'a'+i,name:n,g:'m',kids:[]})):[];root.anc=(root.anc||[]).map((a,i)=>typeof a==='string'?{id:'a'+i,name:a,g:'m',kids:[]}:a)}
@@ -574,10 +574,19 @@ function countPhotos(r){let n=0;const c=x=>{if(x.photo)n++;(x.kids||[]).forEach(
 function exportAll(){
  const data={app:'family-tree',version:2,exported:new Date().toISOString(),root:JSON.parse(ser()),pg:{logo:pg.logo,lw:pg.lw,lh:pg.lh,date:pg.date}};
  saveFile(new Blob([JSON.stringify(data)],{type:'application/json'}),'شجرة-عائلة-الأحمد-نسخة-كاملة.json')}
-function doImport(r,p){const fix=n=>{if(!n.id)n.id=nid();n.kids=Array.isArray(n.kids)?n.kids:[];n.kids.forEach(fix)};
+async function doImport(r,p){if(RO&&!CAN_IMPORT_EXPORT){toast('لا تملك صلاحية الاستيراد');return}
+ const fix=n=>{if(!n.id)n.id=nid();n.kids=Array.isArray(n.kids)?n.kids:[];n.kids.forEach(fix)};
  fix(r);r.anc=Array.isArray(r.anc)?r.anc:[];r.anc.forEach(fix);
- root=r;if(p&&typeof p==='object'){pg=Object.assign({logo:'',lw:0,lh:0,date:''},p);savePg()}
- save();close();fit();toast('تم الاستيراد بنجاح')}
+ const payload={app:'family-tree',version:2,exported:new Date().toISOString(),root:r,pg:Object.assign({logo:'',lw:0,lh:0,date:''},p&&typeof p==='object'?p:{})};
+ try{
+  if(!SB)throw new Error('تعذر الاتصال بقاعدة البيانات');
+  const result=await SB.rpc('preview_import_tree',{p_tree_data:payload});
+  if(result.error)throw result.error;
+  SBLOAD=true;
+  try{root=r;pg=Object.assign(pg,payload.pg);dirty=false;render();fit()}finally{SBLOAD=false}
+  close();toast('تم استيراد الشجرة وحفظها في قاعدة بيانات المعاينة');
+ }catch(e){toast('تعذر الاستيراد: '+(e&&e.message?e.message:String(e)))}
+}
 function askImport(text,msg){let a;
  try{const x=(text.charCodeAt(0)===65279?text.slice(1):text).trim(),i=x.indexOf('{'),j=x.lastIndexOf('}');a=JSON.parse(x.slice(i,j+1))}catch(e){msg.textContent='الملف غير صالح أو ناقص';return}
  const r=a&&a.root&&Array.isArray(a.root.kids)?a.root:(a&&typeof a.name==='string'&&Array.isArray(a.kids)?a:null);
@@ -626,8 +635,8 @@ function setRO(v){RO=v;document.body.classList.toggle('ro',v);$('#pub').style.di
 window.__familyTreeConnectSupabase=async function(client,userId){SB=client;SBUSER=userId;const q=await client.from('family_tree_preview_secure').select('tree_data').eq('id',true).maybeSingle();if(q.error){toast('تعذر تحميل الشجرة من قاعدة البيانات: '+q.error.message);return false}const d=q.data&&q.data.tree_data;if(!d||!d.root||!Array.isArray(d.root.kids)){toast('لم يتم العثور على بيانات شجرة صالحة في قاعدة البيانات');return false}SBLOAD=true;try{root=d.root;fixRoot();if(d.pg&&typeof d.pg==='object')pg=Object.assign(pg,d.pg);dirty=false;render();fit();toast('تم تحميل الشجرة المحفوظة من قاعدة البيانات');return true}finally{SBLOAD=false}};
 if(window.__familyTreePendingSupabase){const pending=window.__familyTreePendingSupabase;delete window.__familyTreePendingSupabase;window.__familyTreeConnectSupabase(pending.client,pending.userId)}
 window.__familyTreeSetAdmin=async function(client,verifiedRole){if(!client||verifiedRole!=='admin'){setRO(true);return false}setRO(false);return true};
-window.__familyTreeSetCapabilities=function(c){CAN_ADD_CHILDREN=!!(c&&c.addChildren);CAN_EDIT_MEMBERS=!!(c&&c.editMembers);CAN_PRINT=!!(c&&c.print);close();return true};
-window.__familyTreeAdminActions={print:function(){if(!RO||CAN_PRINT){saveA4();return true}toast('لا تملك صلاحية الطباعة');return false},io:function(){if(!RO)ioSheet()}};
+window.__familyTreeSetCapabilities=function(c){CAN_ADD_CHILDREN=!!(c&&c.addChildren);CAN_EDIT_MEMBERS=!!(c&&c.editMembers);CAN_PRINT=!!(c&&c.print);CAN_IMPORT_EXPORT=!!(c&&c.importExport);close();return true};
+window.__familyTreeAdminActions={print:function(){if(!RO||CAN_PRINT){saveA4();return true}toast('لا تملك صلاحية الطباعة');return false},io:function(){if(!RO||CAN_IMPORT_EXPORT){ioSheet();return true}toast('لا تملك صلاحية الاستيراد والتصدير');return false}};
 $('#pub').onclick=publishNow;
 document.body.classList.toggle('ro',RO);
 render();fit();
