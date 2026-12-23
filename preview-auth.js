@@ -48,7 +48,7 @@ function account(show){
  if(!b){b=document.createElement('button');b.id='previewAccount';b.textContent='تسجيل الخروج';document.body.append(b);b.onclick=logout}
  b.style.display=show?'block':'none';
  b.textContent=canApproveMembers?'طلبات العضوية':'تسجيل الخروج';
- b.onclick=canApproveMembers?()=>{if(window.__openFamilyAdmin)window.__openFamilyAdmin();else alert('لوحة الطلبات لم تجهز بعد. أعد المحاولة.')}:logout;
+ b.onclick=canApproveMembers?()=>{if(window.__openAssistantRequests)window.__openAssistantRequests();else alert('لوحة طلبات العضوية لم تجهز بعد. أعد المحاولة.')}:logout;
 }
 function showGate(t){
  document.body.classList.remove('preview-authorized');
