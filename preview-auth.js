@@ -17,7 +17,7 @@ function addStyle(){
  '#previewGate .tabs{display:flex;gap:8px;margin:14px 0}#previewGate .tabs button{flex:1}'+
  '#previewGate .msg{white-space:pre-wrap;color:#594b3c;min-height:42px}'+
  '#previewGate .hidden{display:none!important}'+
- '#previewSettings,#previewSettingsMenu{display:none!important}'+
+ ''+
  '#previewAccount{position:fixed;top:8px;left:8px;z-index:100001;background:#fff;color:#392d22;border:1px solid #b99b6c;border-radius:9px;padding:7px 12px;font:13px Arial;box-shadow:0 2px 8px #0002;display:none}'+
  '@media(max-width:700px){#previewAccount{top:62px;left:8px}}';
  document.head.append(st);
@@ -66,6 +66,7 @@ async function loadLayout(){
  if(r.data&&window.__previewApplyLayout)window.__previewApplyLayout(r.data.layout_data);
 }
 async function connectTree(){
+ if(typeof window.__familyTreeSetAdmin==='function')await window.__familyTreeSetAdmin(db,isAdmin?'admin':'viewer');
  if(typeof window.__familyTreeConnectSupabase!=='function')throw new Error('ملف الشجرة لم يجهز بعد. حدّث الصفحة.');
  const ok=await window.__familyTreeConnectSupabase(db,session.user.id);
  if(!ok)throw new Error('تعذر تحميل بيانات الشجرة المعتمدة.');
@@ -142,7 +143,7 @@ async function saveLayout(){
  finally{busy=false}
 }
 function setupAdminSettings(){
- const b=document.createElement('button');b.id='previewSettings';b.textContent='⚙️ الإعدادات';
+ const b=document.createElement('button');b.id='previewSettings';b.textContent='⚙️ الإعدادات';b.style.display='none';
  const m=document.createElement('div');m.id='previewSettingsMenu';
  m.style.cssText='display:none;position:fixed;top:48px;left:8px;z-index:100001;background:#fff;border:1px solid #b99b6c;border-radius:10px;padding:8px';
  m.innerHTML='<button type="button" id="previewOpenSite">إدارة الموقع</button>';
