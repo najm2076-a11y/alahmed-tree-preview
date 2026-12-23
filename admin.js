@@ -13,7 +13,36 @@ function btn(p,t,fn){let b=E('button',{text:t},p);b.onclick=fn;return b}
 function login(){let p=panel(),b=p.body;clear(b);say(db?'دخول المشرف بالبريد وكلمة المرور.':'جارٍ الاتصال بخدمة تسجيل الدخول...');let em=field(b,'البريد الإلكتروني','email'),pw=field(b,'كلمة المرور','password'),a=E('div',{class:'actions'},b);let submit=btn(a,'دخول',async()=>{submit.disabled=true;try{if(!db)throw new Error('لم تجهز خدمة تسجيل الدخول بعد. حدّث الصفحة وانتظر قليلاً ثم أعد المحاولة.');say('جارٍ التحقق من بيانات الدخول...');let r=await db.auth.signInWithPassword({email:em.value.trim(),password:pw.value});if(r.error)throw r.error;if(!r.data.session)throw new Error('لم يتم إنشاء جلسة دخول. تحقق من إعدادات المصادقة في Supabase.');session=r.data.session;await verify()}catch(e){say('تعذر تسجيل الدخول: '+(e?.message||String(e)));}finally{submit.disabled=false}})}
 async function verify(){treeAdmin(false);admin=false;try{if(!session)return login();say('تم تسجيل الدخول، جارٍ التحقق من صلاحية المشرف...');let r=await db.from('family_members').select('role,display_name').eq('user_id',session.user.id).maybeSingle();if(r.error)throw new Error('تعذر قراءة صلاحية المشرف: '+r.error.message);if(!r.data){say('تم تسجيل الدخول، لكن لا يوجد سجل لهذا الحساب في family_members. UID: '+session.user.id);return}if(r.data.role!=='admin'){say('تم تسجيل الدخول، لكن صلاحية الحساب هي '+String(r.data.role)+' وليست admin. UID: '+session.user.id);return}admin=true;if(!await treeAdmin(true)){admin=false;throw new Error('تعذر تفعيل صلاحية إدارة الشجرة. حدّث الصفحة ثم أعد تسجيل الدخول.')}if(typeof window.__familyTreeConnectSupabase==='function'){await window.__familyTreeConnectSupabase(db,session.user.id)}else{window.__familyTreePendingSupabase={client:db,userId:session.user.id}}home(r.data.display_name||session.user.email)}catch(e){treeAdmin(false);admin=false;say('خطأ أثناء التحقق من صلاحية المشرف: '+(e?.message||String(e)))}}
 function home(name){let p=panel(),b=p.body;clear(b);say('مرحباً '+name+' — لوحة المشرف');let a=E('div',{class:'actions'},b),content=E('div',{},b);btn(a,'تصميم الموقع',()=>design(content));btn(a,'المناسبات والإعلانات',()=>events(content));btn(a,'الطباعة والاستيراد والتصدير',()=>treeTools(content));btn(a,'إدارة أعضاء العائلة',()=>members(content));btn(a,'إدارة المشرفين والصلاحيات',()=>assistants(content));btn(a,'سجل التدقيق',()=>audit(content));btn(a,'تسجيل الخروج',async()=>{await db.auth.signOut();session=null;admin=false;await treeAdmin(false);login()});btn(a,'إدارة تنسيق الأغصان',()=>{if(window.__openPreviewLayout)window.__openPreviewLayout();else say('حدّث الصفحة ثم أعد المحاولة.')});btn(a,'✋ تحريك الأغصان',()=>{if(window.__familyTreeToggleMove)window.__familyTreeToggleMove();else say('تعذر تشغيل أداة التحريك. حدّث الصفحة ثم أعد المحاولة.')})}
-function members(b){clear(b);E('h3',{text:'إدارة أعضاء العائلة'},b);E('p',{text:'إرسال دعوة مباشرة إلى عضو جديد عبر البريد الإلكتروني. سيُنشأ حسابه بصلاحية عضو بعد إرسال الدعوة.'},b);let name=field(b,'اسم العضو','text'),email=field(b,'البريد الإلكتروني','email'),a=E('div',{class:'actions'},b);let send=btn(a,'إرسال الدعوة',async()=>{if(!admin||!session)return say('هذه العملية للمشرف فقط.');if(!name.value.trim()||!email.value.trim())return say('أدخل اسم العضو والبريد الإلكتروني.');send.disabled=true;say('جارٍ إرسال الدعوة...');try{let r=await db.functions.invoke('invite-member',{body:{name:name.value.trim(),email:email.value.trim()}});if(r.error)throw r.error;if(r.data?.error)throw new Error(r.data.error);if(!r.data?.success)throw new Error('لم يصل تأكيد نجاح الدعوة.');say(r.data.message||'تم إرسال الدعوة بنجاح.');name.value='';email.value=''}catch(e){say('تعذر إرسال الدعوة: '+(e?.message||String(e)))}finally{send.disabled=false}});E('p',{text:'تأكد من صحة البريد الإلكتروني؛ ستصل رسالة الدعوة إلى هذا العنوان.'},b)}
+function members(b){clear(b);E('h3',{text:'إدارة أعضاء العائلة'},b);E('p',{text:'إرسال دعوة مباشرة إلى عضو جديد عبر البريد الإلكتروني. سيُنشأ حسابه بصلاحية عضو بعد إرسال الدعوة.'},b);
+ const requests=E('section',{},b);
+ async function loadPreviewRequests(){
+  clear(requests);
+  E('h4',{text:'طلبات إنشاء الحساب — بانتظار الموافقة'},requests);
+  const r=await db.from('preview_members').select('user_id,display_name,created_at').eq('status','pending').order('created_at',{ascending:true});
+  if(r.error){E('p',{text:'تعذر تحميل طلبات التسجيل: '+r.error.message},requests);return}
+  if(!r.data.length){E('p',{text:'لا توجد طلبات معلّقة حالياً.'},requests);return}
+  r.data.forEach(person=>{
+   const item=E('div',{class:'item'},requests),info=E('div',{},item);
+   E('b',{text:person.display_name||'عضو جديد'},info);
+   E('small',{text:'تاريخ الطلب: '+new Date(person.created_at).toLocaleString('ar-SA')+' | UID: '+person.user_id},info);
+   const actions=E('div',{class:'actions'},item);
+   const approve=btn(actions,'قبول العضو',()=>review(person.user_id,'approved',approve));
+   const reject=btn(actions,'رفض الطلب',()=>review(person.user_id,'rejected',reject));
+  });
+ }
+ async function review(userId,status,button){
+  if(!admin||!session)return say('هذه العملية للمشرف العام فقط.');
+  button.disabled=true;
+  try{
+   const r=await db.rpc('admin_review_preview_member',{p_target_user_id:userId,p_status:status});
+   if(r.error)throw r.error;
+   say(status==='approved'?'تم قبول العضو، ويمكنه الآن تسجيل الدخول ورؤية الشجرة.':'تم رفض طلب العضوية.');
+   await loadPreviewRequests();
+  }catch(e){say('تعذر تحديث طلب العضوية: '+(e?.message||String(e)))}
+  finally{button.disabled=false}
+ }
+ loadPreviewRequests();
+ let name=field(b,'اسم العضو','text'),email=field(b,'البريد الإلكتروني','email'),a=E('div',{class:'actions'},b);let send=btn(a,'إرسال الدعوة',async()=>{if(!admin||!session)return say('هذه العملية للمشرف فقط.');if(!name.value.trim()||!email.value.trim())return say('أدخل اسم العضو والبريد الإلكتروني.');send.disabled=true;say('جارٍ إرسال الدعوة...');try{let r=await db.functions.invoke('invite-member',{body:{name:name.value.trim(),email:email.value.trim()}});if(r.error)throw r.error;if(r.data?.error)throw new Error(r.data.error);if(!r.data?.success)throw new Error('لم يصل تأكيد نجاح الدعوة.');say(r.data.message||'تم إرسال الدعوة بنجاح.');name.value='';email.value=''}catch(e){say('تعذر إرسال الدعوة: '+(e?.message||String(e)))}finally{send.disabled=false}});E('p',{text:'تأكد من صحة البريد الإلكتروني؛ ستصل رسالة الدعوة إلى هذا العنوان.'},b)}
 
 
 async function assistants(b){
