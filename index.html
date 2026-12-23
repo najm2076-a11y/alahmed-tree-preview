@@ -51,7 +51,7 @@ const $=s=>document.querySelector(s),vp=$('#vp'),W=$('#w'),sh=$('#sh');
 let root,sel=null,S=1,tx=0,ty=0,moved=false,pops=new Set(),map={},seq=Date.now();
 const nid=()=>'n'+(seq++);
 const HASRT=!!(window.claude&&window.claude.use&&document.getElementById('tpl'));
-let RO=false,ART=null,dirty=false,EMB={rev:0,root:null,pg:{}};
+let RO=false,CAN_ADD_CHILDREN=false,ART=null,dirty=false,EMB={rev:0,root:null,pg:{}};
 function readDraft(){try{const d=JSON.parse(localStorage.getItem('draft2')||'null');if(d&&d.base===EMB.rev&&d.s)return JSON.parse(d.s)}catch(e){}
  if(EMB.rev===0){try{const s=localStorage.getItem('tree2');if(s)return JSON.parse(s)}catch(e){}}return null}
 function fixRoot(){root=root||{id:'r',name:'أحمد',kids:[]};if(!root.anc)root.anc=root.name==='أحمد'?['عامر','عيسى','ناصر','علي','محمد'].map((n,i)=>({id:'a'+i,name:n,g:'m',kids:[]})):[];root.anc=(root.anc||[]).map((a,i)=>typeof a==='string'?{id:'a'+i,name:a,g:'m',kids:[]}:a)}
@@ -146,15 +146,37 @@ function open(id){const p=map[id];if(!p)return;sel=id;render();
  if(p.dead&&p.death)row('🕊️','تاريخ الوفاة',p.death);
  if(p.note)row('📝','ملاحظات',p.note);
  if(!det.children.length)det.append(h('small','',(RO?'لا توجد معلومات مسجلة.':'لا توجد معلومات بعد — اضغط «تعديل المعلومات» لإضافة صورة ورقم جوال وتواريخ وملاحظات.')));
- if(RO){setSheet(top,det,rowOf(btn('إغلاق',close)));return}
+ if(RO&&!CAN_ADD_CHILDREN){setSheet(top,det,rowOf(btn('إغلاق',close)));return}
+ if(RO&&CAN_ADD_CHILDREN){setSheet(top,det,rowOf(btn('＋ إضافة ابن/بنت',()=>addMode(p),'pri'),btn('إغلاق',close)));return}
  const r=rowOf(btn('＋ إضافة ابن/بنت',()=>addMode(p),'pri'),btn('＋ إضافة أب',()=>fatherMode(p)),btn('✏️ تعديل المعلومات',()=>editMode(p)));
  if(p.par)r.append(btn('حذف',function(){if(p.kids.length&&!this.dataset.s){this.dataset.s=1;this.textContent='تأكيد حذف مع '+(p.w-1)+' من فروعه';return}
   p.par.kids=p.par.kids.filter(k=>k!==p);save();close()}));
  r.append(btn('إغلاق',close));setSheet(top,det,r)}
-function addMode(p){const st={g:lastG,d:lastD},inp=h('input');inp.placeholder='اسم الابن أو البنت (عدة أسماء بفاصلة «،»)';
- const add=()=>{const v=inp.value.split(new RegExp('[،,'+String.fromCharCode(10)+']+')).map(x=>x.trim()).filter(Boolean);if(!v.length)return;lastG=st.g;lastD=st.d;
-  v.forEach(x=>{const k={id:nid(),name:x,g:st.g,dead:st.d,kids:[]};p.kids.push(k);pops.add(k.id)});save();sel=null;sh.style.display='none';sh.innerHTML='';
-  const first=p.kids[p.kids.length-v.length];render();focus(map[first.id])};
+async function addMode(p){
+ const st={g:lastG,d:lastD},inp=h('input');
+ inp.placeholder='اسم الابن أو البنت';
+ const add=async()=>{
+  const name=inp.value.trim();
+  if(!name)return toast('اكتب اسم الابن أو البنت');
+  if(RO){
+   if(!CAN_ADD_CHILDREN||!SB)return toast('صلاحية إضافة الأبناء غير متاحة');
+   const action=rowOf();action.append(h('small','','جارٍ إضافة الاسم إلى الشجرة…'));
+   setSheet(h('b','','إضافة إلى: '+p.name),action);
+   try{
+    const result=await SB.rpc('preview_add_child',{p_parent_id:String(p.id),p_name:name,p_gender:st.g,p_is_deceased:st.d});
+    if(result.error)throw result.error;
+    const q=await SB.from('family_tree_preview_secure').select('tree_data').eq('id',true).maybeSingle();
+    if(q.error)throw q.error;
+    if(!q.data||!q.data.tree_data||!q.data.tree_data.root)throw new Error('تعذر إعادة تحميل الشجرة بعد الإضافة');
+    SBLOAD=true;
+    try{root=q.data.tree_data.root;fixRoot();dirty=false;render();fit()}finally{SBLOAD=false}
+    lastG=st.g;lastD=st.d;close();toast('تمت إضافة '+name+' إلى الشجرة مباشرة');
+   }catch(e){toast('تعذرت الإضافة: '+(e&&e.message?e.message:String(e)));open(p.id)}
+   return;
+  }
+  lastG=st.g;lastD=st.d;
+  const k={id:nid(),name,g:st.g,dead:st.d,kids:[]};p.kids.push(k);pops.add(k.id);save();sel=null;sh.style.display='none';sh.innerHTML='';render();focus(map[k.id])
+ };
  inp.onkeydown=e=>{if(e.key==='Enter')add()};
  setSheet(h('b','','إضافة إلى: '+p.name),inp,...chipsUI(st),rowOf(btn('＋ إضافة ورقة',add,'pri'),btn('رجوع',()=>open(p.id))));inp.focus()}
 function fatherMode(p){const st={g:'m',d:false},inp=h('input'),onTrunk=p.anc===true||p===root;inp.placeholder='اسم الأب';
@@ -568,6 +590,7 @@ function setRO(v){RO=v;document.body.classList.toggle('ro',v);$('#pub').style.di
 window.__familyTreeConnectSupabase=async function(client,userId){SB=client;SBUSER=userId;const q=await client.from('family_tree_preview_secure').select('tree_data').eq('id',true).maybeSingle();if(q.error){toast('تعذر تحميل الشجرة من قاعدة البيانات: '+q.error.message);return false}const d=q.data&&q.data.tree_data;if(!d||!d.root||!Array.isArray(d.root.kids)){toast('لم يتم العثور على بيانات شجرة صالحة في قاعدة البيانات');return false}SBLOAD=true;try{root=d.root;fixRoot();if(d.pg&&typeof d.pg==='object')pg=Object.assign(pg,d.pg);dirty=false;render();fit();toast('تم تحميل الشجرة المحفوظة من قاعدة البيانات');return true}finally{SBLOAD=false}};
 if(window.__familyTreePendingSupabase){const pending=window.__familyTreePendingSupabase;delete window.__familyTreePendingSupabase;window.__familyTreeConnectSupabase(pending.client,pending.userId)}
 window.__familyTreeSetAdmin=async function(client,verifiedRole){if(!client||verifiedRole!=='admin'){setRO(true);return false}setRO(false);return true};
+window.__familyTreeSetCapabilities=function(c){CAN_ADD_CHILDREN=!!(c&&c.addChildren);close();return true};
 window.__familyTreeAdminActions={print:function(){if(!RO)saveA4()},io:function(){if(!RO)ioSheet()}};
 $('#pub').onclick=publishNow;
 document.body.classList.toggle('ro',RO);
