@@ -104,12 +104,12 @@ async function verify(){
    if(m.status==='rejected'){showGate('نعتذر، لم تتم الموافقة على طلب العضوية. يمكنك التواصل مع المشرف.');return}
    if(m.status!=='approved'){showGate('حالة الحساب غير معروفة. تواصل مع المشرف.');return}
    if(m.role==='assistant'){
-    const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).in('permission_key',['add_children','edit_members','approve_members','print']);
+    const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).in('permission_key',['add_children','edit_members','approve_members','approve_member','print','print_tree']);
     if(p.error)throw p.error;
     canAddChildren=!!(p.data||[]).some(x=>x.permission_key==='add_children'&&x.is_enabled);
     canEditMembers=!!(p.data||[]).some(x=>x.permission_key==='edit_members'&&x.is_enabled);
-    canApproveMembers=!!(p.data||[]).some(x=>x.permission_key==='approve_members'&&x.is_enabled);
-    canPrint=!!(p.data||[]).some(x=>x.permission_key==='print'&&x.is_enabled);
+    canApproveMembers=!!(p.data||[]).some(x=>(x.permission_key==='approve_members'||x.permission_key==='approve_member')&&x.is_enabled);
+    canPrint=!!(p.data||[]).some(x=>(x.permission_key==='print'||x.permission_key==='print_tree')&&x.is_enabled);
    }
   }
   if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:canAddChildren,editMembers:canEditMembers,print:canPrint});
