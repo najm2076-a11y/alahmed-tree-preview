@@ -46,9 +46,14 @@ function say(t){const e=$('#gateMsg');if(e)e.textContent=t}
 function account(show){
  let b=$('#previewAccount');
  if(!b){b=document.createElement('button');b.id='previewAccount';b.textContent='تسجيل الخروج';document.body.append(b);b.onclick=logout}
+ b.textContent='تسجيل الخروج';
  b.style.display=show?'block':'none';
- b.textContent=canApproveMembers?'طلبات العضوية':'تسجيل الخروج';
- b.onclick=canApproveMembers?()=>{if(window.__openAssistantRequests)window.__openAssistantRequests();else alert('لوحة طلبات العضوية لم تجهز بعد. أعد المحاولة.')}:logout;
+ let q=$('#previewRequests');
+ if(canApproveMembers){
+  if(!q){q=document.createElement('button');q.id='previewRequests';q.textContent='طلبات العضوية';document.body.append(q)}
+  q.onclick=()=>{if(window.__openAssistantRequests)window.__openAssistantRequests();else alert('لوحة طلبات العضوية لم تجهز بعد. أعد المحاولة.')};
+  q.style.display=show?'block':'none';
+ }else if(q){q.style.display='none'}
 }
 function showGate(t){
  document.body.classList.remove('preview-authorized');
