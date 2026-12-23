@@ -111,7 +111,7 @@ async function submit(){
    if(!name||!email||!password)return say('أدخل الاسم والبريد الإلكتروني وكلمة المرور.');
    if(password.length<6)return say('كلمة المرور يجب ألا تقل عن 6 أحرف.');
    say('جارٍ إنشاء الحساب...');
-   const r=await db.auth.signUp({email,password,options:{data:{display_name:name,full_name:name}}});
+   const r=await db.auth.signUp({email,password,options:{data:{display_name:name,full_name:name},emailRedirectTo:'https://najm2076-a11y.github.io/alahmed-tree-preview/'}});
    if(r.error)throw r.error;
    if(r.data.session){session=r.data.session;await verify()}
    else say('تم إرسال طلب إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد الحساب، ثم سجّل الدخول. سيظل الطلب بانتظار موافقة المشرف.');
