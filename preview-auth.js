@@ -2,7 +2,7 @@
 const URL='https://vqruuclzeztweqdryuyl.supabase.co';
 const KEY='sb_publishable_L_ixaWKoGY_gUDbLGweR1w_oQ62Inug';
 const TABLE='family_tree_preview_layout';
-let db=null,session=null,isAdmin=false,isApproved=false,saveTimer=null,busy=false;
+let db=null,session=null,isAdmin=false,isApproved=false,canApproveMembers=false,saveTimer=null,busy=false;
 const $=s=>document.querySelector(s);
 function addStyle(){
  const st=document.createElement('style');
@@ -47,6 +47,8 @@ function account(show){
  let b=$('#previewAccount');
  if(!b){b=document.createElement('button');b.id='previewAccount';b.textContent='تسجيل الخروج';document.body.append(b);b.onclick=logout}
  b.style.display=show?'block':'none';
+ b.textContent=canApproveMembers?'طلبات العضوية':'تسجيل الخروج';
+ b.onclick=canApproveMembers?()=>{if(window.__openFamilyAdmin)window.__openFamilyAdmin();else alert('لوحة الطلبات لم تجهز بعد. أعد المحاولة.')}:logout;
 }
 function showGate(t){
  document.body.classList.remove('preview-authorized');
@@ -79,7 +81,7 @@ async function verify(){
   const a=await db.from('family_members').select('role,display_name').eq('user_id',session.user.id).maybeSingle();
   if(a.error)throw a.error;
   isAdmin=!!(a.data&&a.data.role==='admin');
-  let canAddChildren=false,canEditMembers=false;
+  let canAddChildren=false,canEditMembers=false;canApproveMembers=false;
   if(!isAdmin){
    let m=null,err=null;
    for(let i=0;i<4;i++){
@@ -94,10 +96,10 @@ async function verify(){
    if(m.status==='rejected'){showGate('نعتذر، لم تتم الموافقة على طلب العضوية. يمكنك التواصل مع المشرف.');return}
    if(m.status!=='approved'){showGate('حالة الحساب غير معروفة. تواصل مع المشرف.');return}
    if(m.role==='assistant'){
-    const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).in('permission_key',['add_children','edit_members']);
+    const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).in('permission_key',['add_children','edit_members','approve_members']);
     if(p.error)throw p.error;
     canAddChildren=!!(p.data||[]).some(x=>x.permission_key==='add_children'&&x.is_enabled);
-    canEditMembers=!!(p.data||[]).some(x=>x.permission_key==='edit_members'&&x.is_enabled);
+    canEditMembers=!!(p.data||[]).some(x=>x.permission_key==='edit_members'&&x.is_enabled);\n    canApproveMembers=!!(p.data||[]).some(x=>x.permission_key==='approve_members'&&x.is_enabled);
    }
   }
   if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:canAddChildren,editMembers:canEditMembers});
@@ -135,7 +137,7 @@ async function submit(){
  finally{button.disabled=false}
 }
 async function logout(){
- await db.auth.signOut();session=null;isAdmin=false;isApproved=false;
+ await db.auth.signOut();session=null;isAdmin=false;isApproved=false;canApproveMembers=false;
  if(typeof window.__familyTreeSetAdmin==='function')await window.__familyTreeSetAdmin(null,null);
  if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false,editMembers:false});
  showGate('تم تسجيل الخروج.');
@@ -167,7 +169,7 @@ async function boot(){
   db=window.supabase.createClient(URL,KEY);
   const r=await db.auth.getSession();session=r.data.session;
   if(session)await verify();else showGate('سجّل الدخول أو أنشئ حساباً لطلب العضوية.');
-  db.auth.onAuthStateChange((_event,s)=>{session=s;if(!s){isAdmin=false;isApproved=false;showGate('تم تسجيل الخروج.')}else{setTimeout(()=>verify(),0)}});
+  db.auth.onAuthStateChange((_event,s)=>{session=s;if(!s){isAdmin=false;isApproved=false;canApproveMembers=false;showGate('تم تسجيل الخروج.')}else{setTimeout(()=>verify(),0)}});
   window.__previewOnLocalSave=()=>{if(!isAdmin)return;clearTimeout(saveTimer);saveTimer=setTimeout(saveLayout,650)};
   window.__openPreviewLayout=()=>{if(!isAdmin)return say('إدارة التنسيق متاحة للمشرف العام فقط.');if(window.__familyTreeToggleMove)window.__familyTreeToggleMove();say('يمكنك تحريك الأغصان، وسيتم حفظ التنسيق تلقائياً.')};
  }catch(e){console.error(e);showGate('تعذر الاتصال بقاعدة البيانات: '+e.message)}
