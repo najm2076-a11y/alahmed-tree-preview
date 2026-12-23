@@ -643,4 +643,4 @@ render();fit();
 if(HASRT){(async()=>{try{const u=await window.claude.use('user'),a=await window.claude.use('artifact'),ed=u?await u.canEdit():false;if(a)ART=a;setRO(!(ed&&a))}catch(e){}})()}
 document.getElementById('zm').style.display='none';window.__familyTreeToggleMove=()=>{document.getElementById('zm').click();return true};window.__previewGetLayout=()=>{const nodes={};const add=n=>{if(n&&n.id&&Number.isFinite(n.rx)&&Number.isFinite(n.ry))nodes[n.id]={rx:n.rx,ry:n.ry};(n&&n.kids||[]).forEach(add)};add(root);(root.anc||[]).forEach(add);return {version:1,manual:!!root.manual,nodes}};window.__previewApplyLayout=d=>{if(!d||!d.nodes||typeof d.nodes!=='object')return;const apply=n=>{const p=d.nodes[n.id];if(p&&Number.isFinite(p.rx)&&Number.isFinite(p.ry)){n.rx=p.rx;n.ry=p.ry}(n.kids||[]).forEach(apply)};apply(root);(root.anc||[]).forEach(apply);if(d.manual)root.manual=true;render();fit()};window.__ok=1;
 
-</script><script src="./preview-auth.js?v=20261223-11"></script><script src="./admin.js?v=20261223-9"></script></body></html>
+</script><script src="./preview-auth.js?v=20261223-12"></script><script src="./admin.js?v=20261223-9"></script></body></html>
