@@ -81,6 +81,7 @@ async function assistants(b){
     }catch(e){say('تعذر تغيير دور العضو: '+(e?.message||String(e)))}
     finally{change.disabled=false}
    });
+   change.style.cssText='width:fit-content;max-width:100%;min-width:0;min-height:0;height:auto;flex:0 0 auto;align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;padding:7px 12px;line-height:1.35;white-space:normal;';
    if(person.role==='assistant'){
     const [gr]=await Promise.all([
      db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',person.user_id)
