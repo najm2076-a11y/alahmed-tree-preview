@@ -49,6 +49,8 @@ function account(show){
  if(!b){b=document.createElement('button');b.id='previewAccount';b.textContent='تسجيل الخروج';document.body.append(b);b.onclick=logout}
  b.textContent='تسجيل الخروج';
  b.style.display=show?'block':'none';
+ let pr=$('#previewPrint');
+ if(canPrint){if(!pr){pr=document.createElement('button');pr.id='previewPrint';pr.textContent='طباعة الشجرة';document.body.append(pr)}pr.onclick=()=>{if(window.__familyTreeAdminActions)window.__familyTreeAdminActions.print();else alert('أداة الطباعة لم تجهز بعد. حدّث الصفحة.')};pr.style.display=show?'block':'none'}else if(pr){pr.style.display='none'}
  let q=$('#previewRequests');
  if(canApproveMembers){
   if(!q){q=document.createElement('button');q.id='previewRequests';q.textContent='طلبات العضوية';document.body.append(q)}
@@ -106,7 +108,8 @@ async function verify(){
     if(p.error)throw p.error;
     canAddChildren=!!(p.data||[]).some(x=>x.permission_key==='add_children'&&x.is_enabled);
     canEditMembers=!!(p.data||[]).some(x=>x.permission_key==='edit_members'&&x.is_enabled);
-    canApproveMembers=!!(p.data||[]).some(x=>x.permission_key==='approve_members'&&x.is_enabled);\n   canPrint=!!(p.data||[]).some(x=>x.permission_key==='print'&&x.is_enabled);
+    canApproveMembers=!!(p.data||[]).some(x=>x.permission_key==='approve_members'&&x.is_enabled);
+    canPrint=!!(p.data||[]).some(x=>x.permission_key==='print'&&x.is_enabled);
    }
   }
   if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:canAddChildren,editMembers:canEditMembers,print:canPrint});
@@ -146,7 +149,7 @@ async function submit(){
 async function logout(){
  await db.auth.signOut();session=null;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;
  if(typeof window.__familyTreeSetAdmin==='function')await window.__familyTreeSetAdmin(null,null);
- if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false,editMembers:false});
+ if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false,editMembers:false,print:false});
  showGate('تم تسجيل الخروج.');
 }
 async function saveLayout(){
