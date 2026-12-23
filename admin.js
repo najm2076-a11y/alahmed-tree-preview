@@ -22,7 +22,7 @@ async function verify(){treeAdmin(false);admin=false;assistantCanApprove=false;a
   say('هذا الحساب لا يملك صلاحية إدارة طلبات العضوية.');return
  }if(r.data.role!=='admin'){say('هذا الحساب لا يملك صلاحية إدارة الموقع.');return}admin=true;assistantCanApprove=false;if(!await treeAdmin(true)){admin=false;throw new Error('تعذر تفعيل صلاحية إدارة الشجرة. حدّث الصفحة ثم أعد تسجيل الدخول.')}if(typeof window.__familyTreeConnectSupabase==='function'){await window.__familyTreeConnectSupabase(db,session.user.id)}else{window.__familyTreePendingSupabase={client:db,userId:session.user.id}}home(r.data.display_name||session.user.email)}catch(e){treeAdmin(false);admin=false;say('خطأ أثناء التحقق من صلاحية المشرف: '+(e?.message||String(e)))}}
 function assistantRequests(){
- const p=panel(),b=p.body;clear(b);
+ const p=panel(),b=p.body;clear(b);say('');
  E('h3',{text:'طلبات إنشاء الحساب'},b);
  E('p',{text:'مرحباً '+assistantDisplayName+' — يمكنك مراجعة طلبات العضوية فقط.'},b);
  const requests=E('section',{},b);
