@@ -66,7 +66,7 @@ async function assistants(b){
    const section=E('section',{class:'item'},list),inner=E('div',{},section);
    const role=person.role==='assistant'?'مشرف مساعد':'عضو عادي';
    E('b',{text:(person.display_name||'عضو بدون اسم')+' — '+role},inner);
-   E('small',{text:'UID: '+person.user_id+' | تاريخ التسجيل: '+new Date(person.created_at).toLocaleDateString('ar-SA')},inner);
+
    const actions=E('div',{class:'actions'},section);
    const change=btn(actions,person.role==='assistant'?'إلغاء صفة المشرف المساعد':'ترقية إلى مشرف مساعد',async()=>{
     if(!admin||!session)return say('هذه العملية للمشرف العام فقط.');
