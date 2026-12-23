@@ -1,1 +1,166 @@
-(function(){'use strict';const URL='https://vqruuclzeztweqdryuyl.supabase.co',KEY='sb_publishable_L_ixaWKoGY_gUDbLGweR1w_oQ62Inug',TABLE='family_tree_preview_layout';let db=null,session=null,isAdmin=false,saveTimer=null,busy=false;const $=s=>document.querySelector(s);function addStyle(){const st=document.createElement('style');st.textContent='#previewSettings{position:fixed;top:8px;left:470px;right:auto;z-index:100001;background:#fff;color:#392d22;border:1px solid #b99b6c;border-radius:9px;padding:7px 12px;font:14px Arial;box-shadow:0 2px 8px #0002;cursor:pointer}#previewSettingsMenu{display:none;position:fixed;top:48px;left:470px;right:auto;z-index:100001;background:#fff;border:1px solid #b99b6c;border-radius:10px;padding:8px;box-shadow:0 4px 14px #0003}#previewSettingsMenu button{background:#fff;color:#392d22;border:0;padding:9px 12px;border-radius:7px;cursor:pointer;font:13px Arial}#previewSettingsMenu button:hover{background:#f3eee6}@media(max-width:700px){#previewSettings{top:62px;left:8px}#previewSettingsMenu{top:102px;left:8px;right:auto}}#previewPanel{display:none;position:fixed;inset:0;z-index:100002;background:#0008;align-items:center;justify-content:center;padding:14px;font:14px Arial}#previewPanel .box{background:#fff;color:#29221c;border-radius:14px;padding:18px;width:min(420px,100%);box-shadow:0 8px 30px #0004}#previewPanel input{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px;border:1px solid #cbbda9;border-radius:8px;font:14px Arial}#previewPanel button{margin:5px 4px;padding:8px 13px;cursor:pointer}#previewPanel .msg{white-space:pre-wrap;line-height:1.7;color:#594a3b}';document.head.append(st)}function say(t){const e=$('#previewMsg');if(e)e.textContent=t}function panel(){let p=$('#previewPanel');if(p)return p;p=document.createElement('div');p.id='previewPanel';p.innerHTML='<div class="box" dir="rtl"><h3>إدارة تنسيق الشجرة</h3><div id="previewMsg" class="msg">يمكن للمشرف تسجيل الدخول لحفظ مواقع الأغصان ومشاركتها.</div><div id="previewFields"><input id="previewEmail" type="email" autocomplete="username" placeholder="البريد الإلكتروني"><input id="previewPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور"></div><div><button id="previewLogin">دخول المشرف</button><button id="previewSave" style="display:none">حفظ التنسيق للجميع</button><button id="previewLogout" style="display:none">تسجيل الخروج</button><button id="previewClose">إغلاق</button></div></div>';document.body.append(p);p.addEventListener('click',e=>{if(e.target===p)p.style.display='none'});$('#previewClose').onclick=()=>p.style.display='none';$('#previewLogin').onclick=login;$('#previewSave').onclick=saveLayout;$('#previewLogout').onclick=logout;return p}function showAdmin(v){isAdmin=v;$('#previewFields').style.display=v?'none':'block';$('#previewLogin').style.display=v?'none':'inline-block';$('#previewSave').style.display=v?'inline-block':'none';$('#previewLogout').style.display=v?'inline-block':'none'}async function loadLayout(){try{const r=await db.from(TABLE).select('layout_data').eq('id','main').maybeSingle();if(r.error)throw r.error;if(r.data&&window.__previewApplyLayout)window.__previewApplyLayout(r.data.layout_data);return true}catch(e){console.warn('Preview layout read:',e);return false}}async function verify(){showAdmin(false);if(!session)return;try{const r=await db.from('family_members').select('role,display_name').eq('user_id',session.user.id).maybeSingle();if(r.error)throw r.error;if(r.data&&r.data.role==='admin'){showAdmin(true);say('مرحباً '+(r.data.display_name||session.user.email)+' — يمكنك تحريك الأغصان، وسيتم حفظ التنسيق تلقائياً للجميع.')}else say('هذا الحساب لا يملك صلاحية المشرف. يمكنه مشاهدة الشجرة فقط.')}catch(e){say('تعذر التحقق من صلاحية الحساب: '+e.message)}}async function login(){const email=$('#previewEmail').value.trim(),password=$('#previewPassword').value;if(!email||!password)return say('أدخل البريد الإلكتروني وكلمة المرور.');$('#previewLogin').disabled=true;say('جارٍ التحقق من الحساب...');try{const r=await db.auth.signInWithPassword({email,password});if(r.error)throw r.error;session=r.data.session;await verify();if(isAdmin)await loadLayout()}catch(e){say('تعذر تسجيل الدخول: '+e.message)}finally{$('#previewLogin').disabled=false}}async function logout(){await db.auth.signOut();session=null;showAdmin(false);say('تم تسجيل الخروج. تبقى الشجرة متاحة للمشاهدة.')}async function saveLayout(){if(!isAdmin||!session||busy)return;busy=true;try{const data=window.__previewGetLayout(),r=await db.from(TABLE).upsert({id:'main',layout_data:data,updated_by:session.user.id,updated_at:new Date().toISOString()},{onConflict:'id'});if(r.error)throw r.error;say('تم حفظ تنسيق الأغصان ومشاركته مع زوار رابط المعاينة.')}catch(e){say('تعذر حفظ التنسيق: '+e.message)}finally{busy=false}}window.__previewOnLocalSave=()=>{if(!isAdmin)return;clearTimeout(saveTimer);saveTimer=setTimeout(saveLayout,650)};async function boot(){addStyle();window.__openPreviewLayout=()=>{panel().style.display='flex';if(isAdmin)say('أنت مسجل بصلاحية المشرف. يتم حفظ تحريك الأغصان تلقائياً.');else say('سجّل الدخول بحساب المشرف لحفظ التنسيق المشترك.')};const b=document.createElement('button');b.id='previewSettings';b.textContent='⚙️ الإعدادات';b.setAttribute('aria-expanded','false');const m=document.createElement('div');m.id='previewSettingsMenu';m.innerHTML='<button type="button" id="previewOpenSite">⚙ الإعدادات</button>';document.body.append(b,m);b.onclick=()=>{const open=m.style.display!=='block';m.style.display=open?'block':'none';b.setAttribute('aria-expanded',String(open))};m.querySelector('#previewOpenSite').onclick=()=>{m.style.display='none';b.setAttribute('aria-expanded','false');if(window.__openFamilyAdmin)window.__openFamilyAdmin();else alert('جارٍ تحميل إعدادات الموقع. أعد المحاولة بعد لحظات.')};document.addEventListener('click',e=>{if(!m.contains(e.target)&&e.target!==b){m.style.display='none';b.setAttribute('aria-expanded','false')}});panel();try{if(!window.supabase)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=resolve;s.onerror=()=>reject(new Error('تعذر تحميل خدمة الاتصال'));document.head.append(s)});db=window.supabase.createClient(URL,KEY);const r=await db.auth.getSession();session=r.data.session;await loadLayout();if(session)await verify();db.auth.onAuthStateChange((_e,s)=>{session=s;if(!s)showAdmin(false)})}catch(e){console.warn(e);say('تعذر الاتصال بقاعدة بيانات المعاينة: '+e.message)}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot()})();
+(function(){'use strict';
+const URL='https://vqruuclzeztweqdryuyl.supabase.co';
+const KEY='sb_publishable_L_ixaWKoGY_gUDbLGweR1w_oQ62Inug';
+const TABLE='family_tree_preview_layout';
+let db=null,session=null,isAdmin=false,isApproved=false,saveTimer=null,busy=false;
+const $=s=>document.querySelector(s);
+function addStyle(){
+ const st=document.createElement('style');
+ st.textContent=
+ 'body:not(.preview-authorized)>header,body:not(.preview-authorized)>#vp,body:not(.preview-authorized)>#previewNotice{visibility:hidden}'+
+ '#previewGate{position:fixed;inset:0;z-index:200000;background:linear-gradient(145deg,#f5efe3,#e5f0e8);display:flex;align-items:center;justify-content:center;padding:18px;font-family:Tahoma,Arial,sans-serif;color:#35291f}'+
+ '#previewGate .gate-card{width:min(440px,100%);background:#fffdf7;border:1px solid #d7c6a7;border-radius:18px;padding:24px;box-shadow:0 12px 40px #392b1d22;text-align:right}'+
+ '#previewGate h2{margin:0 0 8px;color:#8b2534;font-size:22px}#previewGate p{line-height:1.8;font-size:14px}'+
+ '#previewGate input{width:100%;box-sizing:border-box;margin:7px 0;padding:12px;border:1px solid #d6c8b5;border-radius:9px;font:15px Tahoma,Arial}'+
+ '#previewGate button{padding:10px 15px;margin:5px 3px;border:1px solid #d6c8b5;border-radius:9px;background:#fff;color:#35291f;cursor:pointer;font:14px Tahoma,Arial}'+
+ '#previewGate button.primary{background:#8b2534;color:white;border-color:#8b2534}'+
+ '#previewGate .tabs{display:flex;gap:8px;margin:14px 0}#previewGate .tabs button{flex:1}'+
+ '#previewGate .msg{white-space:pre-wrap;color:#594b3c;min-height:42px}'+
+ '#previewGate .hidden{display:none!important}'+
+ '#previewSettings,#previewSettingsMenu{display:none!important}'+
+ '#previewAccount{position:fixed;top:8px;left:8px;z-index:100001;background:#fff;color:#392d22;border:1px solid #b99b6c;border-radius:9px;padding:7px 12px;font:13px Arial;box-shadow:0 2px 8px #0002;display:none}'+
+ '@media(max-width:700px){#previewAccount{top:62px;left:8px}}';
+ document.head.append(st);
+}
+function gate(){
+ let g=$('#previewGate');if(g)return g;
+ g=document.createElement('div');g.id='previewGate';
+ g.innerHTML='<div class="gate-card" dir="rtl"><h2>🌳 شجرة عائلة الأحمد</h2><p id="gateIntro">مرحباً بك. سجّل الدخول أو أنشئ حساباً جديداً لطلب الانضمام إلى العائلة.</p><div class="tabs"><button id="gateLoginTab" class="primary">تسجيل الدخول</button><button id="gateSignupTab">إنشاء حساب جديد</button></div><div id="gateSignupFields" class="hidden"><input id="gateName" autocomplete="name" placeholder="الاسم الكامل"><input id="gateSignupEmail" type="email" autocomplete="email" placeholder="البريد الإلكتروني"><input id="gateSignupPassword" type="password" autocomplete="new-password" placeholder="كلمة المرور (6 أحرف على الأقل)"></div><div id="gateLoginFields"><input id="gateEmail" type="email" autocomplete="username" placeholder="البريد الإلكتروني"><input id="gatePassword" type="password" autocomplete="current-password" placeholder="كلمة المرور"></div><div><button id="gateSubmit" class="primary">دخول</button></div><p id="gateMsg" class="msg">الدخول متاح للأعضاء المعتمدين فقط.</p></div>';
+ document.body.append(g);
+ $('#gateLoginTab').onclick=()=>mode('login');
+ $('#gateSignupTab').onclick=()=>mode('signup');
+ $('#gateSubmit').onclick=submit;
+ return g;
+}
+function mode(v){
+ const signup=v==='signup';
+ $('#gateSignupFields').classList.toggle('hidden',!signup);
+ $('#gateLoginFields').classList.toggle('hidden',signup);
+ $('#gateLoginTab').classList.toggle('primary',!signup);
+ $('#gateSignupTab').classList.toggle('primary',signup);
+ $('#gateSubmit').textContent=signup?'إنشاء الحساب':'دخول';
+ $('#gateIntro').textContent=signup?'أنشئ حساباً بالبريد الإلكتروني وكلمة المرور. سيبقى طلبك قيد المراجعة حتى موافقة المشرف.':'أدخل بيانات حسابك للدخول إلى شجرة العائلة.';
+ say('');
+}
+function say(t){const e=$('#gateMsg');if(e)e.textContent=t}
+function account(show){
+ let b=$('#previewAccount');
+ if(!b){b=document.createElement('button');b.id='previewAccount';b.textContent='تسجيل الخروج';document.body.append(b);b.onclick=logout}
+ b.style.display=show?'block':'none';
+}
+function showGate(t){
+ document.body.classList.remove('preview-authorized');
+ gate().style.display='flex';
+ account(false);
+ if(t)say(t);
+}
+function showSite(){
+ document.body.classList.add('preview-authorized');
+ gate().style.display='none';
+ account(true);
+ const b=$('#previewSettings');if(b)b.style.display=isAdmin?'block':'none';
+}
+async function loadLayout(){
+ const r=await db.from(TABLE).select('layout_data').eq('id','main').maybeSingle();
+ if(r.error)throw r.error;
+ if(r.data&&window.__previewApplyLayout)window.__previewApplyLayout(r.data.layout_data);
+}
+async function connectTree(){
+ if(typeof window.__familyTreeConnectSupabase!=='function')throw new Error('ملف الشجرة لم يجهز بعد. حدّث الصفحة.');
+ const ok=await window.__familyTreeConnectSupabase(db,session.user.id);
+ if(!ok)throw new Error('تعذر تحميل بيانات الشجرة المعتمدة.');
+ await loadLayout();
+}
+async function verify(){
+ if(!session){showGate('سجّل الدخول للمتابعة.');return}
+ say('جارٍ التحقق من صلاحية الحساب...');
+ try{
+  const a=await db.from('family_members').select('role,display_name').eq('user_id',session.user.id).maybeSingle();
+  if(a.error)throw a.error;
+  isAdmin=!!(a.data&&a.data.role==='admin');
+  if(!isAdmin){
+   let m=null,err=null;
+   for(let i=0;i<4;i++){
+    const r=await db.from('preview_members').select('status,display_name').eq('user_id',session.user.id).maybeSingle();
+    if(r.error){err=r.error;break}
+    m=r.data;if(m)break;
+    await new Promise(resolve=>setTimeout(resolve,500));
+   }
+   if(err)throw err;
+   if(!m){showGate('لم يُعثر على طلب عضوية لهذا الحساب. تواصل مع المشرف.');return}
+   if(m.status==='pending'){showGate('تم إنشاء حسابك بنجاح. طلبك قيد انتظار موافقة المشرف، وستتمكن من رؤية الشجرة بعد اعتماده.');return}
+   if(m.status==='rejected'){showGate('نعتذر، لم تتم الموافقة على طلب العضوية. يمكنك التواصل مع المشرف.');return}
+   if(m.status!=='approved'){showGate('حالة الحساب غير معروفة. تواصل مع المشرف.');return}
+  }
+  await connectTree();
+  isApproved=true;
+  showSite();
+  if(isAdmin){
+   const b=$('#previewSettings');if(b)b.style.display='block';
+  }
+ }catch(e){console.error(e);showGate('تعذر التحقق أو تحميل الشجرة: '+(e.message||String(e)))}
+}
+async function submit(){
+ if(!db)return say('جارٍ الاتصال بالخدمة. أعد المحاولة بعد لحظات.');
+ const signup=!$('#gateSignupFields').classList.contains('hidden');
+ const button=$('#gateSubmit');button.disabled=true;
+ try{
+  if(signup){
+   const name=$('#gateName').value.trim(),email=$('#gateSignupEmail').value.trim(),password=$('#gateSignupPassword').value;
+   if(!name||!email||!password)return say('أدخل الاسم والبريد الإلكتروني وكلمة المرور.');
+   if(password.length<6)return say('كلمة المرور يجب ألا تقل عن 6 أحرف.');
+   say('جارٍ إنشاء الحساب...');
+   const r=await db.auth.signUp({email,password,options:{data:{display_name:name,full_name:name}}});
+   if(r.error)throw r.error;
+   if(r.data.session){session=r.data.session;await verify()}
+   else say('تم إرسال طلب إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد الحساب، ثم سجّل الدخول. سيظل الطلب بانتظار موافقة المشرف.');
+  }else{
+   const email=$('#gateEmail').value.trim(),password=$('#gatePassword').value;
+   if(!email||!password)return say('أدخل البريد الإلكتروني وكلمة المرور.');
+   say('جارٍ تسجيل الدخول...');
+   const r=await db.auth.signInWithPassword({email,password});
+   if(r.error)throw r.error;
+   session=r.data.session;await verify();
+  }
+ }catch(e){say('تعذر إكمال العملية: '+(e.message||String(e)))}
+ finally{button.disabled=false}
+}
+async function logout(){
+ await db.auth.signOut();session=null;isAdmin=false;isApproved=false;
+ if(typeof window.__familyTreeSetAdmin==='function')await window.__familyTreeSetAdmin(null,null);
+ showGate('تم تسجيل الخروج.');
+}
+async function saveLayout(){
+ if(!isAdmin||!session||busy)return;
+ busy=true;
+ try{
+  const data=window.__previewGetLayout();
+  const r=await db.from(TABLE).upsert({id:'main',layout_data:data,updated_by:session.user.id,updated_at:new Date().toISOString()},{onConflict:'id'});
+  if(r.error)throw r.error;
+  say('تم حفظ تنسيق الأغصان ومشاركته مع الأعضاء المعتمدين.');
+ }catch(e){console.error(e)}
+ finally{busy=false}
+}
+function setupAdminSettings(){
+ const b=document.createElement('button');b.id='previewSettings';b.textContent='⚙️ الإعدادات';
+ const m=document.createElement('div');m.id='previewSettingsMenu';
+ m.style.cssText='display:none;position:fixed;top:48px;left:8px;z-index:100001;background:#fff;border:1px solid #b99b6c;border-radius:10px;padding:8px';
+ m.innerHTML='<button type="button" id="previewOpenSite">إدارة الموقع</button>';
+ document.body.append(b,m);
+ b.onclick=()=>{m.style.display=m.style.display==='block'?'none':'block'};
+ m.querySelector('#previewOpenSite').onclick=()=>{m.style.display='none';if(window.__openFamilyAdmin)window.__openFamilyAdmin();else alert('جارٍ تحميل لوحة الإدارة. أعد المحاولة بعد لحظات.')};
+}
+async function boot(){
+ addStyle();gate();mode('login');setupAdminSettings();
+ try{
+  if(!window.supabase)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=resolve;s.onerror=()=>reject(new Error('تعذر تحميل خدمة الاتصال'));document.head.append(s)});
+  db=window.supabase.createClient(URL,KEY);
+  const r=await db.auth.getSession();session=r.data.session;
+  if(session)await verify();else showGate('سجّل الدخول أو أنشئ حساباً لطلب العضوية.');
+  db.auth.onAuthStateChange((_event,s)=>{session=s;if(!s){isAdmin=false;isApproved=false;showGate('تم تسجيل الخروج.')}else{setTimeout(()=>verify(),0)}});
+  window.__previewOnLocalSave=()=>{if(!isAdmin)return;clearTimeout(saveTimer);saveTimer=setTimeout(saveLayout,650)};
+  window.__openPreviewLayout=()=>{if(!isAdmin)return say('إدارة التنسيق متاحة للمشرف العام فقط.');if(window.__familyTreeToggleMove)window.__familyTreeToggleMove();say('يمكنك تحريك الأغصان، وسيتم حفظ التنسيق تلقائياً.')};
+ }catch(e){console.error(e);showGate('تعذر الاتصال بقاعدة البيانات: '+e.message)}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();
