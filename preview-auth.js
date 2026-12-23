@@ -2,7 +2,7 @@
 const URL='https://vqruuclzeztweqdryuyl.supabase.co';
 const KEY='sb_publishable_L_ixaWKoGY_gUDbLGweR1w_oQ62Inug';
 const TABLE='family_tree_preview_layout';
-let db=null,session=null,isAdmin=false,isApproved=false,canApproveMembers=false,saveTimer=null,busy=false;
+let db=null,session=null,isAdmin=false,isApproved=false,canApproveMembers=false,canPrint=false,saveTimer=null,busy=false;
 const $=s=>document.querySelector(s);
 function addStyle(){
  const st=document.createElement('style');
@@ -18,8 +18,9 @@ function addStyle(){
  '#previewGate .msg{white-space:pre-wrap;color:#594b3c;min-height:42px}'+
  '#previewGate .hidden{display:none!important}'+
  ''+
- '#previewAccount{position:fixed;top:8px;left:8px;z-index:100001;background:#fff;color:#392d22;border:1px solid #b99b6c;border-radius:9px;padding:7px 12px;font:13px Arial;box-shadow:0 2px 8px #0002;display:none}'+
- '@media(max-width:700px){#previewAccount{top:62px;left:8px}}';
+ '#previewAccount,#previewPrint{position:fixed;top:8px;left:8px;z-index:100001;background:#fff;color:#392d22;border:1px solid #b99b6c;border-radius:9px;padding:7px 12px;font:13px Arial;box-shadow:0 2px 8px #0002;display:none}'+
+ '#previewPrint{left:112px}'+
+ '@media(max-width:700px){#previewAccount,#previewPrint{top:62px}#previewPrint{left:112px}}';
  document.head.append(st);
 }
 function gate(){
@@ -86,7 +87,7 @@ async function verify(){
   const a=await db.from('family_members').select('role,display_name').eq('user_id',session.user.id).maybeSingle();
   if(a.error)throw a.error;
   isAdmin=!!(a.data&&a.data.role==='admin');
-  let canAddChildren=false,canEditMembers=false;canApproveMembers=false;
+  let canAddChildren=false,canEditMembers=false;canApproveMembers=false;canPrint=false;
   if(!isAdmin){
    let m=null,err=null;
    for(let i=0;i<4;i++){
@@ -101,14 +102,14 @@ async function verify(){
    if(m.status==='rejected'){showGate('نعتذر، لم تتم الموافقة على طلب العضوية. يمكنك التواصل مع المشرف.');return}
    if(m.status!=='approved'){showGate('حالة الحساب غير معروفة. تواصل مع المشرف.');return}
    if(m.role==='assistant'){
-    const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).in('permission_key',['add_children','edit_members','approve_members']);
+    const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).in('permission_key',['add_children','edit_members','approve_members','print']);
     if(p.error)throw p.error;
     canAddChildren=!!(p.data||[]).some(x=>x.permission_key==='add_children'&&x.is_enabled);
     canEditMembers=!!(p.data||[]).some(x=>x.permission_key==='edit_members'&&x.is_enabled);
-    canApproveMembers=!!(p.data||[]).some(x=>x.permission_key==='approve_members'&&x.is_enabled);
+    canApproveMembers=!!(p.data||[]).some(x=>x.permission_key==='approve_members'&&x.is_enabled);\n   canPrint=!!(p.data||[]).some(x=>x.permission_key==='print'&&x.is_enabled);
    }
   }
-  if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:canAddChildren,editMembers:canEditMembers});
+  if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:canAddChildren,editMembers:canEditMembers,print:canPrint});
   await connectTree();
   isApproved=true;
   showSite();
@@ -143,7 +144,7 @@ async function submit(){
  finally{button.disabled=false}
 }
 async function logout(){
- await db.auth.signOut();session=null;isAdmin=false;isApproved=false;canApproveMembers=false;
+ await db.auth.signOut();session=null;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;
  if(typeof window.__familyTreeSetAdmin==='function')await window.__familyTreeSetAdmin(null,null);
  if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false,editMembers:false});
  showGate('تم تسجيل الخروج.');
@@ -175,7 +176,7 @@ async function boot(){
   db=window.supabase.createClient(URL,KEY);
   const r=await db.auth.getSession();session=r.data.session;
   if(session)await verify();else showGate('سجّل الدخول أو أنشئ حساباً لطلب العضوية.');
-  db.auth.onAuthStateChange((_event,s)=>{session=s;if(!s){isAdmin=false;isApproved=false;canApproveMembers=false;showGate('تم تسجيل الخروج.')}else{setTimeout(()=>verify(),0)}});
+  db.auth.onAuthStateChange((_event,s)=>{session=s;if(!s){isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;showGate('تم تسجيل الخروج.')}else{setTimeout(()=>verify(),0)}});
   window.__previewOnLocalSave=()=>{if(!isAdmin)return;clearTimeout(saveTimer);saveTimer=setTimeout(saveLayout,650)};
   window.__openPreviewLayout=()=>{if(!isAdmin)return say('إدارة التنسيق متاحة للمشرف العام فقط.');if(window.__familyTreeToggleMove)window.__familyTreeToggleMove();say('يمكنك تحريك الأغصان، وسيتم حفظ التنسيق تلقائياً.')};
  }catch(e){console.error(e);showGate('تعذر الاتصال بقاعدة البيانات: '+e.message)}
