@@ -79,10 +79,11 @@ async function verify(){
   const a=await db.from('family_members').select('role,display_name').eq('user_id',session.user.id).maybeSingle();
   if(a.error)throw a.error;
   isAdmin=!!(a.data&&a.data.role==='admin');
+  let canAddChildren=false;
   if(!isAdmin){
    let m=null,err=null;
    for(let i=0;i<4;i++){
-    const r=await db.from('preview_members').select('status,display_name').eq('user_id',session.user.id).maybeSingle();
+    const r=await db.from('preview_members').select('status,display_name,role').eq('user_id',session.user.id).maybeSingle();
     if(r.error){err=r.error;break}
     m=r.data;if(m)break;
     await new Promise(resolve=>setTimeout(resolve,500));
@@ -92,7 +93,13 @@ async function verify(){
    if(m.status==='pending'){showGate('تم إنشاء حسابك بنجاح. طلبك قيد انتظار موافقة المشرف، وستتمكن من رؤية الشجرة بعد اعتماده.');return}
    if(m.status==='rejected'){showGate('نعتذر، لم تتم الموافقة على طلب العضوية. يمكنك التواصل مع المشرف.');return}
    if(m.status!=='approved'){showGate('حالة الحساب غير معروفة. تواصل مع المشرف.');return}
+   if(m.role==='assistant'){
+    const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).eq('permission_key','add_children').maybeSingle();
+    if(p.error)throw p.error;
+    canAddChildren=!!(p.data&&p.data.is_enabled);
+   }
   }
+  if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:canAddChildren});
   await connectTree();
   isApproved=true;
   showSite();
@@ -129,6 +136,7 @@ async function submit(){
 async function logout(){
  await db.auth.signOut();session=null;isAdmin=false;isApproved=false;
  if(typeof window.__familyTreeSetAdmin==='function')await window.__familyTreeSetAdmin(null,null);
+ if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false});
  showGate('تم تسجيل الخروج.');
 }
 async function saveLayout(){
