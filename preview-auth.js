@@ -2,7 +2,7 @@
 const URL='https://vqruuclzeztweqdryuyl.supabase.co';
 const KEY='sb_publishable_L_ixaWKoGY_gUDbLGweR1w_oQ62Inug';
 const TABLE='family_tree_preview_layout';
-let db=null,session=null,isAdmin=false,isApproved=false,canApproveMembers=false,canPrint=false,saveTimer=null,busy=false;
+let db=null,session=null,isAdmin=false,isApproved=false,canApproveMembers=false,canPrint=false,canImportExport=false,saveTimer=null,busy=false;
 const $=s=>document.querySelector(s);
 function addStyle(){
  const st=document.createElement('style');
@@ -91,7 +91,7 @@ async function verify(){
   const a=await db.from('family_members').select('role,display_name').eq('user_id',session.user.id).maybeSingle();
   if(a.error)throw a.error;
   isAdmin=!!(a.data&&a.data.role==='admin');
-  let canAddChildren=false,canEditMembers=false,canImportExport=false;canApproveMembers=false;canPrint=false;
+  let canAddChildren=false,canEditMembers=false;canImportExport=false;canApproveMembers=false;canPrint=false;
   if(!isAdmin){
    let m=null,err=null;
    for(let i=0;i<4;i++){
@@ -150,7 +150,7 @@ async function submit(){
  finally{button.disabled=false}
 }
 async function logout(){
- await db.auth.signOut();session=null;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;
+ await db.auth.signOut();session=null;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;canImportExport=false;
  if(typeof window.__familyTreeSetAdmin==='function')await window.__familyTreeSetAdmin(null,null);
  if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false,editMembers:false,print:false,importExport:false});
  showGate('تم تسجيل الخروج.');
