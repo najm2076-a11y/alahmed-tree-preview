@@ -2,7 +2,7 @@
 const URL='https://vqruuclzeztweqdryuyl.supabase.co';
 const KEY='sb_publishable_L_ixaWKoGY_gUDbLGweR1w_oQ62Inug';
 const TABLE='family_tree_preview_layout';
-let db=null,session=null,isAdmin=false,isApproved=false,canApproveMembers=false,canPrint=false,canImportExport=false,saveTimer=null,busy=false;
+let db=null,session=null,isAdmin=false,isApproved=false,canApproveMembers=false,canPrint=false,canImportExport=false,canManageDesign=false,saveTimer=null,busy=false;
 const $=s=>document.querySelector(s);
 function addStyle(){
  const st=document.createElement('style');
@@ -18,9 +18,9 @@ function addStyle(){
  '#previewGate .msg{white-space:pre-wrap;color:#594b3c;min-height:42px}'+
  '#previewGate .hidden{display:none!important}'+
  ''+
- '#previewAccount,#previewPrint{position:fixed;top:8px;left:8px;z-index:100001;background:#fff;color:#392d22;border:1px solid #b99b6c;border-radius:9px;padding:7px 12px;font:13px Arial;box-shadow:0 2px 8px #0002;display:none}'+
- '#previewPrint{left:112px}'+
- '@media(max-width:700px){#previewAccount,#previewPrint{top:62px}#previewPrint{left:112px}}';
+ '#previewAccount,#previewPrint,#previewDesign{position:fixed;top:8px;left:8px;z-index:100001;background:#fff;color:#392d22;border:1px solid #b99b6c;border-radius:9px;padding:7px 12px;font:13px Arial;box-shadow:0 2px 8px #0002;display:none}'+
+ '#previewPrint{left:112px}#previewDesign{left:225px}'+
+ '@media(max-width:700px){#previewAccount,#previewPrint,#previewDesign{top:62px}#previewPrint{left:112px}#previewDesign{left:225px}}';
  document.head.append(st);
 }
 function gate(){
@@ -53,6 +53,7 @@ function account(show){
  if(canPrint){if(!pr){pr=document.createElement('button');pr.id='previewPrint';pr.textContent='طباعة الشجرة';document.body.append(pr)}pr.onclick=()=>{if(window.__familyTreeAdminActions)window.__familyTreeAdminActions.print();else alert('أداة الطباعة لم تجهز بعد. حدّث الصفحة.')};pr.style.display=show?'block':'none'}else if(pr){pr.style.display='none'}
  let io=$('#previewIO');
  if(!isAdmin&&canImportExport){if(!io){io=document.createElement('button');io.id='previewIO';io.textContent='استيراد وتصدير الشجرة';document.body.append(io)}io.onclick=()=>{if(window.__familyTreeAdminActions)window.__familyTreeAdminActions.io();else alert('أداة الاستيراد والتصدير لم تجهز بعد.')};io.style.display=show?'block':'none'}else if(io){io.style.display='none'}
+ let ds=$('#previewDesign');if(!isAdmin&&canManageDesign){if(!ds){ds=document.createElement('button');ds.id='previewDesign';ds.textContent='تغيير تصميم الموقع';document.body.append(ds)}ds.onclick=()=>{if(window.__openAssistantDesign)window.__openAssistantDesign();else alert('أداة التصميم لم تجهز بعد. حدّث الصفحة.')};ds.style.display=show?'block':'none'}else if(ds){ds.style.display='none'}
  let q=$('#previewRequests');
  if(canApproveMembers){
   if(!q){q=document.createElement('button');q.id='previewRequests';q.textContent='طلبات العضوية';document.body.append(q)}
@@ -106,13 +107,14 @@ async function verify(){
    if(m.status==='rejected'){showGate('نعتذر، لم تتم الموافقة على طلب العضوية. يمكنك التواصل مع المشرف.');return}
    if(m.status!=='approved'){showGate('حالة الحساب غير معروفة. تواصل مع المشرف.');return}
    if(m.role==='assistant'){
-    const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).in('permission_key',['add_children','edit_members','approve_members','approve_member','print','print_tree','import_export']);
+    const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).in('permission_key',['add_children','edit_members','approve_members','approve_member','print','print_tree','import_export','manage_design']);
     if(p.error)throw p.error;
     canAddChildren=!!(p.data||[]).some(x=>x.permission_key==='add_children'&&x.is_enabled);
     canEditMembers=!!(p.data||[]).some(x=>x.permission_key==='edit_members'&&x.is_enabled);
     canApproveMembers=!!(p.data||[]).some(x=>(x.permission_key==='approve_members'||x.permission_key==='approve_member')&&x.is_enabled);
     canPrint=!!(p.data||[]).some(x=>(x.permission_key==='print'||x.permission_key==='print_tree')&&x.is_enabled);
     canImportExport=!!(p.data||[]).some(x=>x.permission_key==='import_export'&&x.is_enabled);
+    canManageDesign=!!(p.data||[]).some(x=>x.permission_key==='manage_design'&&x.is_enabled);
    }
   }
   if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:canAddChildren,editMembers:canEditMembers,print:canPrint,importExport:isAdmin||canImportExport});
@@ -150,7 +152,7 @@ async function submit(){
  finally{button.disabled=false}
 }
 async function logout(){
- await db.auth.signOut();session=null;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;canImportExport=false;
+ await db.auth.signOut();session=null;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;canImportExport=false;canManageDesign=false;
  if(typeof window.__familyTreeSetAdmin==='function')await window.__familyTreeSetAdmin(null,null);
  if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false,editMembers:false,print:false,importExport:false});
  showGate('تم تسجيل الخروج.');
