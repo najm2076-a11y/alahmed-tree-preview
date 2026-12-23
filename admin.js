@@ -47,82 +47,69 @@ function members(b){clear(b);E('h3',{text:'إدارة أعضاء العائلة'
 
 async function assistants(b){
  clear(b);
- E('h3',{text:'إدارة المشرفين المساعدين والصلاحيات'},b);
- E('p',{text:'يمكن للمشرف الرئيسي فقط ترقية الأعضاء المعتمدين إلى مشرفين مساعدين، وتحديد صلاحيات مستقلة لكل مساعد.'},b);
- const add=E('div',{class:'actions'},b);
- const memberSelect=E('select',{},add);
- const promote=btn(add,'ترقية العضو المحدد',async()=>{
-  const id=memberSelect.value;
-  if(!admin||!session)return say('هذه العملية للمشرف الرئيسي فقط.');
-  if(!id)return say('لا يوجد عضو متاح للترقية.');
-  promote.disabled=true;
-  try{
-   const r=await db.rpc('admin_set_assistant_role',{p_target_user_id:id,p_make_assistant:true});
-   if(r.error)throw r.error;
-   say('تمت ترقية العضو إلى مشرف مساعد. يمكنك الآن تحديد صلاحياته.');
-   await load();
-  }catch(e){say('تعذرت ترقية العضو: '+(e?.message||String(e)))}
-  finally{promote.disabled=false}
- });
+ E('h3',{text:'إدارة الأعضاء والمشرفين والصلاحيات'},b);
+ E('p',{text:'تظهر هنا جميع الحسابات المعتمدة في نسخة المعاينة. يمكنك إعداد دور العضو وصلاحيات المشرف المساعد.'},b);
+ E('p',{text:'تنبيه: حسابات المشرف المساعد تبقى للعرض فقط حالياً؛ لن تُمنح صلاحيات تعديل فعلية قبل ربط كل صلاحية بأدواتها والتحقق من حمايتها.'},b);
  const list=E('div',{},b);
  async function load(){
-  clear(list);memberSelect.replaceChildren();
-  if(!admin||!session)return say('هذه الصفحة للمشرف الرئيسي فقط.');
-  say('جارٍ تحميل الأعضاء والصلاحيات...');
+  clear(list);
+  if(!admin||!session)return say('هذه الصفحة للمشرف العام فقط.');
+  say('جارٍ تحميل الأعضاء المعتمدين...');
   const [mr,pr]=await Promise.all([
-   db.from('family_members').select('user_id,display_name,role').order('display_name'),
+   db.from('preview_members').select('user_id,display_name,role,created_at').eq('status','approved').order('display_name'),
    db.from('family_permissions').select('permission_key,permission_name').order('permission_key')
   ]);
-  if(mr.error)return say('تعذر تحميل الأعضاء: '+mr.error.message);
+  if(mr.error)return say('تعذر تحميل الأعضاء المعتمدين: '+mr.error.message);
   if(pr.error)return say('تعذر تحميل قائمة الصلاحيات: '+pr.error.message);
-  const viewers=(mr.data||[]).filter(x=>x.role==='viewer');
-  E('option',{value:'',text:viewers.length?'اختر عضواً لترقيته':'لا يوجد أعضاء عاديون متاحون'},memberSelect);
-  viewers.forEach(x=>E('option',{value:x.user_id,text:(x.display_name||'عضو بدون اسم')+' — '+x.user_id.slice(0,8)},memberSelect));
-  promote.disabled=!viewers.length;
-  const assistantsList=(mr.data||[]).filter(x=>x.role==='assistant');
-  if(!assistantsList.length){E('p',{text:'لا يوجد مشرفون مساعدون حالياً. اختر عضواً معتمداً من القائمة أعلاه لترقيته.'},list);say('تم تحميل البيانات.');return}
-  for(const person of assistantsList){
+  if(!mr.data.length){E('p',{text:'لا يوجد أعضاء معتمدون في نسخة المعاينة حتى الآن.'},list);say('تم الفحص.');return}
+  for(const person of mr.data){
    const section=E('section',{class:'item'},list),inner=E('div',{},section);
-   E('b',{text:person.display_name||'مشرف مساعد بدون اسم'},inner);
-   E('small',{text:'UID: '+person.user_id},inner);
-   const demote=btn(section,'إعادة إلى عضو عادي',async()=>{
-    if(!confirm('هل تريد إلغاء صفة المشرف المساعد لهذا العضو؟'))return;
-    demote.disabled=true;
+   const role=person.role==='assistant'?'مشرف مساعد':'عضو عادي';
+   E('b',{text:(person.display_name||'عضو بدون اسم')+' — '+role},inner);
+   E('small',{text:'UID: '+person.user_id+' | تاريخ التسجيل: '+new Date(person.created_at).toLocaleDateString('ar-SA')},inner);
+   const actions=E('div',{class:'actions'},section);
+   const change=btn(actions,person.role==='assistant'?'إلغاء صفة المشرف المساعد':'ترقية إلى مشرف مساعد',async()=>{
+    if(!admin||!session)return say('هذه العملية للمشرف العام فقط.');
+    if(person.role!=='assistant'&&!confirm('هل تريد ترقية هذا العضو إلى مشرف مساعد؟'))return;
+    if(person.role==='assistant'&&!confirm('هل تريد إعادة هذا الحساب إلى عضو عادي؟'))return;
+    change.disabled=true;
     try{
-     const r=await db.rpc('admin_set_assistant_role',{p_target_user_id:person.user_id,p_make_assistant:false});
+     const r=await db.rpc('admin_set_preview_assistant_role',{p_target_user_id:person.user_id,p_make_assistant:person.role!=='assistant'});
      if(r.error)throw r.error;
-     say('تمت إعادة العضو إلى عضو عادي.');
+     say(person.role==='assistant'?'تمت إعادة الحساب إلى عضو عادي.':'تم تسجيل الحساب كمشرف مساعد. صلاحياته الفعلية ما زالت معطلة لحين استكمال ربط الحماية.');
      await load();
-    }catch(e){say('تعذر تغيير الدور: '+(e?.message||String(e)))}
-    finally{demote.disabled=false}
+    }catch(e){say('تعذر تغيير دور العضو: '+(e?.message||String(e)))}
+    finally{change.disabled=false}
    });
-   const [gr]=await Promise.all([
-    db.from('family_member_permissions').select('permission_key,is_enabled').eq('user_id',person.user_id)
-   ]);
-   if(gr.error){E('p',{text:'تعذر تحميل صلاحيات هذا المساعد: '+gr.error.message},inner);continue}
-   const enabled=new Map((gr.data||[]).map(x=>[x.permission_key,x.is_enabled]));
-   const grid=E('div',{class:'grid'},inner);
-   for(const perm of pr.data){
-    const label=E('label',{},grid);
-    const cb=E('input',{type:'checkbox'},label);
-    cb.checked=enabled.get(perm.permission_key)===true;
-    E('span',{text:perm.permission_name},label);
-    cb.onchange=async()=>{
-     cb.disabled=true;
-     try{
-      const r=await db.rpc('admin_set_member_permission',{
-       p_target_user_id:person.user_id,
-       p_permission_key:perm.permission_key,
-       p_enabled:cb.checked
-      });
-      if(r.error)throw r.error;
-      say('تم تحديث صلاحية '+perm.permission_name+' للمشرف '+(person.display_name||'المساعد')+'.');
-     }catch(e){cb.checked=!cb.checked;say('تعذر تحديث الصلاحية: '+(e?.message||String(e)))}
-     finally{cb.disabled=false}
-    };
+   if(person.role==='assistant'){
+    const [gr]=await Promise.all([
+     db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',person.user_id)
+    ]);
+    if(gr.error){E('p',{text:'تعذر تحميل صلاحيات هذا المساعد: '+gr.error.message},inner);continue}
+    const enabled=new Map((gr.data||[]).map(x=>[x.permission_key,x.is_enabled]));
+    const grid=E('div',{class:'grid'},inner);
+    for(const perm of pr.data){
+     const label=E('label',{},grid);
+     const cb=E('input',{type:'checkbox'},label);
+     cb.checked=enabled.get(perm.permission_key)===true;
+     E('span',{text:perm.permission_name},label);
+     cb.onchange=async()=>{
+      cb.disabled=true;
+      try{
+       const r=await db.rpc('admin_set_preview_member_permission',{
+        p_target_user_id:person.user_id,
+        p_permission_key:perm.permission_key,
+        p_enabled:cb.checked
+       });
+       if(r.error)throw r.error;
+       say('تم حفظ إعداد صلاحية '+perm.permission_name+' للمشرف المساعد. لم تُفعّل صلاحية التعديل الفعلية بعد.');
+      }catch(e){cb.checked=!cb.checked;say('تعذر حفظ الصلاحية: '+(e?.message||String(e)))}
+      finally{cb.disabled=false}
+     };
+    }
    }
   }
-  say('تم تحميل '+assistantsList.length+' مشرف مساعد. يمكنك تشغيل أو إيقاف كل صلاحية بشكل مستقل.');
+  say('تم تحميل '+mr.data.length+' عضواً معتمداً. الأدوار وإعدادات الصلاحيات محفوظة في جداول المعاينة.');
  }
  await load();
 }
