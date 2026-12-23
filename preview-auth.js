@@ -51,6 +51,8 @@ function account(show){
  b.style.display=show?'block':'none';
  let pr=$('#previewPrint');
  if(canPrint){if(!pr){pr=document.createElement('button');pr.id='previewPrint';pr.textContent='طباعة الشجرة';document.body.append(pr)}pr.onclick=()=>{if(window.__familyTreeAdminActions)window.__familyTreeAdminActions.print();else alert('أداة الطباعة لم تجهز بعد. حدّث الصفحة.')};pr.style.display=show?'block':'none'}else if(pr){pr.style.display='none'}
+ let io=$('#previewIO');
+ if(!isAdmin&&canImportExport){if(!io){io=document.createElement('button');io.id='previewIO';io.textContent='استيراد وتصدير الشجرة';document.body.append(io)}io.onclick=()=>{if(window.__familyTreeAdminActions)window.__familyTreeAdminActions.io();else alert('أداة الاستيراد والتصدير لم تجهز بعد.')};io.style.display=show?'block':'none'}else if(io){io.style.display='none'}
  let q=$('#previewRequests');
  if(canApproveMembers){
   if(!q){q=document.createElement('button');q.id='previewRequests';q.textContent='طلبات العضوية';document.body.append(q)}
@@ -89,7 +91,7 @@ async function verify(){
   const a=await db.from('family_members').select('role,display_name').eq('user_id',session.user.id).maybeSingle();
   if(a.error)throw a.error;
   isAdmin=!!(a.data&&a.data.role==='admin');
-  let canAddChildren=false,canEditMembers=false;canApproveMembers=false;canPrint=false;
+  let canAddChildren=false,canEditMembers=false,canImportExport=false;canApproveMembers=false;canPrint=false;
   if(!isAdmin){
    let m=null,err=null;
    for(let i=0;i<4;i++){
@@ -104,15 +106,16 @@ async function verify(){
    if(m.status==='rejected'){showGate('نعتذر، لم تتم الموافقة على طلب العضوية. يمكنك التواصل مع المشرف.');return}
    if(m.status!=='approved'){showGate('حالة الحساب غير معروفة. تواصل مع المشرف.');return}
    if(m.role==='assistant'){
-    const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).in('permission_key',['add_children','edit_members','approve_members','approve_member','print','print_tree']);
+    const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).in('permission_key',['add_children','edit_members','approve_members','approve_member','print','print_tree','import_export']);
     if(p.error)throw p.error;
     canAddChildren=!!(p.data||[]).some(x=>x.permission_key==='add_children'&&x.is_enabled);
     canEditMembers=!!(p.data||[]).some(x=>x.permission_key==='edit_members'&&x.is_enabled);
     canApproveMembers=!!(p.data||[]).some(x=>(x.permission_key==='approve_members'||x.permission_key==='approve_member')&&x.is_enabled);
     canPrint=!!(p.data||[]).some(x=>(x.permission_key==='print'||x.permission_key==='print_tree')&&x.is_enabled);
+    canImportExport=!!(p.data||[]).some(x=>x.permission_key==='import_export'&&x.is_enabled);
    }
   }
-  if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:canAddChildren,editMembers:canEditMembers,print:canPrint});
+  if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:canAddChildren,editMembers:canEditMembers,print:canPrint,importExport:isAdmin||canImportExport});
   await connectTree();
   isApproved=true;
   showSite();
@@ -149,7 +152,7 @@ async function submit(){
 async function logout(){
  await db.auth.signOut();session=null;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;
  if(typeof window.__familyTreeSetAdmin==='function')await window.__familyTreeSetAdmin(null,null);
- if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false,editMembers:false,print:false});
+ if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false,editMembers:false,print:false,importExport:false});
  showGate('تم تسجيل الخروج.');
 }
 async function saveLayout(){
