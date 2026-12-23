@@ -26,6 +26,17 @@ function assistantRequests(){
  E('h3',{text:'طلبات إنشاء الحساب'},b);
  E('p',{text:'مرحباً '+assistantDisplayName+' — يمكنك مراجعة طلبات العضوية فقط.'},b);
  const requests=E('section',{},b);
+ async function decide(userId,status,button){
+  if((!admin&&!assistantCanApprove)||!session)return say('لا تملك صلاحية مراجعة طلبات العضوية.');
+  button.disabled=true;
+  try{
+   const result=await db.rpc('admin_review_preview_member',{p_target_user_id:userId,p_status:status});
+   if(result.error)throw result.error;
+   say(status==='approved'?'تم قبول العضو بنجاح.':'تم رفض طلب العضوية.');
+   await load();
+  }catch(e){say('تعذر تحديث الطلب: '+(e?.message||String(e)))}
+  finally{button.disabled=false}
+ }
  async function load(){
   clear(requests);
   E('h4',{text:'طلبات بانتظار الموافقة'},requests);
@@ -37,8 +48,8 @@ function assistantRequests(){
    E('b',{text:person.display_name||'عضو جديد'},info);
    E('small',{text:'طلب عضوية جديد'},info);
    const actions=E('div',{class:'actions'},item);
-   const approve=btn(actions,'قبول العضو',()=>review(person.user_id,'approved',approve));
-   const reject=btn(actions,'رفض الطلب',()=>review(person.user_id,'rejected',reject));
+   const approve=btn(actions,'قبول العضو',()=>decide(person.user_id,'approved',approve));
+   const reject=btn(actions,'رفض الطلب',()=>decide(person.user_id,'rejected',reject));
   });
  }
  load();
