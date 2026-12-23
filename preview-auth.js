@@ -99,7 +99,8 @@ async function verify(){
     const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).in('permission_key',['add_children','edit_members','approve_members']);
     if(p.error)throw p.error;
     canAddChildren=!!(p.data||[]).some(x=>x.permission_key==='add_children'&&x.is_enabled);
-    canEditMembers=!!(p.data||[]).some(x=>x.permission_key==='edit_members'&&x.is_enabled);\n    canApproveMembers=!!(p.data||[]).some(x=>x.permission_key==='approve_members'&&x.is_enabled);
+    canEditMembers=!!(p.data||[]).some(x=>x.permission_key==='edit_members'&&x.is_enabled);
+    canApproveMembers=!!(p.data||[]).some(x=>x.permission_key==='approve_members'&&x.is_enabled);
    }
   }
   if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:canAddChildren,editMembers:canEditMembers});
