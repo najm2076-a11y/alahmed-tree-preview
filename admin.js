@@ -88,8 +88,78 @@ function members(b){clear(b);E('h3',{text:'إدارة أعضاء العائلة'
   finally{button.disabled=false}
  }
  loadPreviewRequests();
+ memberTreeLinks(b);
  let name=field(b,'اسم العضو','text'),email=field(b,'البريد الإلكتروني','email'),a=E('div',{class:'actions'},b);let send=btn(a,'إرسال الدعوة',async()=>{if(!admin||!session)return say('هذه العملية للمشرف فقط.');if(!name.value.trim()||!email.value.trim())return say('أدخل اسم العضو والبريد الإلكتروني.');send.disabled=true;say('جارٍ إرسال الدعوة...');try{let r=await db.functions.invoke('invite-member',{body:{name:name.value.trim(),email:email.value.trim()}});if(r.error)throw r.error;if(r.data?.error)throw new Error(r.data.error);if(!r.data?.success)throw new Error('لم يصل تأكيد نجاح الدعوة.');say(r.data.message||'تم إرسال الدعوة بنجاح.');name.value='';email.value=''}catch(e){say('تعذر إرسال الدعوة: '+(e?.message||String(e)))}finally{send.disabled=false}});E('p',{text:'تأكد من صحة البريد الإلكتروني؛ ستصل رسالة الدعوة إلى هذا العنوان.'},b)}
 
+
+async function memberTreeLinks(b){
+ const box=E('section',{},b);
+ E('h4',{text:'ربط العضو بشخص من الشجرة'},box);
+ E('p',{text:'اختر حساباً معتمداً، ثم ابحث عن اسم الشخص الموجود في الشجرة واربط الحساب به. هذه العملية للمشرف العام فقط.'},box);
+ const [mr,pr,lr]=await Promise.all([
+  db.from('preview_members').select('user_id,display_name,role').eq('status','approved').order('display_name'),
+  db.rpc('admin_list_preview_tree_people'),
+  db.from('preview_member_tree_links').select('user_id,person_id')
+ ]);
+ if(mr.error){E('p',{text:'تعذر تحميل الأعضاء: '+mr.error.message},box);return}
+ if(pr.error){E('p',{text:'تعذر تحميل أسماء الشجرة: '+pr.error.message},box);return}
+ if(lr.error){E('p',{text:'تعذر تحميل روابط الأعضاء: '+lr.error.message},box);return}
+ const people=(pr.data||[]).filter(x=>x.person_id&&x.person_name);
+ const links=new Map((lr.data||[]).map(x=>[x.user_id,x.person_id]));
+ if(!mr.data.length){E('p',{text:'لا توجد حسابات معتمدة لربطها حالياً.'},box);return}
+ if(!people.length){E('p',{text:'لم يتم العثور على أشخاص صالحين في الشجرة.'},box);return}
+ const member=E('select',{},box);
+ E('option',{value:'',text:'اختر العضو المعتمد'},member);
+ mr.data.forEach(x=>E('option',{value:x.user_id,text:(x.display_name||'عضو بدون اسم')+(x.role==='assistant'?' — مشرف مساعد':'')},member));
+ const search=field(box,'ابحث عن اسم الشخص','text');
+ const person=E('select',{},box);
+ const current=E('p',{text:'الرابط الحالي: لم يتم اختيار عضو.'},box);
+ const info=E('small',{text:'عدد الأشخاص المتاحين: '+people.length},box);
+ const actions=E('div',{class:'actions'},box);
+ const save=btn(actions,'حفظ الربط',async()=>{
+  if(!admin||!session)return say('هذه العملية للمشرف العام فقط.');
+  if(!member.value)return say('اختر العضو أولاً.');
+  if(!person.value)return say('اختر الشخص من الشجرة أولاً.');
+  const old=links.get(member.value);
+  if(old&&old!==person.value&&!confirm('هذا العضو مرتبط حالياً بشخص آخر. هل تريد تغيير الربط؟'))return;
+  save.disabled=true;
+  try{
+   const r=await db.rpc('admin_link_preview_member_to_person',{
+    p_target_user_id:member.value,
+    p_person_id:person.value
+   });
+   if(r.error)throw r.error;
+   if(r.data!==true)throw new Error('لم تؤكد قاعدة البيانات نجاح الربط.');
+   links.set(member.value,person.value);
+   updateCurrent();
+   say('تم ربط العضو بالشخص المحدد بنجاح.');
+  }catch(e){say('تعذر ربط العضو: '+(e?.message||String(e)))}
+  finally{save.disabled=false}
+ });
+ function fillPeople(){
+  const q=search.value.trim().toLocaleLowerCase('ar');
+  const selected=person.value;
+  person.replaceChildren();
+  E('option',{value:'',text:'اختر الشخص من الشجرة'},person);
+  const matches=people.filter(x=>(x.person_name+'').toLocaleLowerCase('ar').includes(q)||x.person_id.toLowerCase().includes(q));
+  matches.forEach(x=>E('option',{value:x.person_id,text:x.person_name+' — '+x.person_id},person));
+  if(matches.some(x=>x.person_id===selected))person.value=selected;
+  info.textContent='عدد النتائج: '+matches.length+' من '+people.length;
+ }
+ function updateCurrent(){
+  const id=links.get(member.value);
+  const found=people.find(x=>x.person_id===id);
+  current.textContent=id
+   ? 'الرابط الحالي: '+(found?found.person_name:'شخص غير موجود في القائمة')+' — '+id
+   : 'الرابط الحالي: لا يوجد ربط لهذا العضو.';
+  if(id&&people.some(x=>x.person_id===id))person.value=id;
+  else person.value='';
+ }
+ search.addEventListener('input',fillPeople);
+ member.addEventListener('change',updateCurrent);
+ fillPeople();
+ updateCurrent();
+}
 
 async function assistants(b){
  clear(b);
