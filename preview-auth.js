@@ -2,7 +2,7 @@
 const URL='https://vqruuclzeztweqdryuyl.supabase.co';
 const KEY='sb_publishable_L_ixaWKoGY_gUDbLGweR1w_oQ62Inug';
 const TABLE='family_tree_preview_layout';
-let db=null,session=null,isAdmin=false,isApproved=false,canApproveMembers=false,canPrint=false,canImportExport=false,canMoveBranches=false,canManageDesign=false,canManageAnnouncements=false,saveTimer=null,busy=false;
+let db=null,session=null,isAdmin=false,isApproved=false,canApproveMembers=false,canPrint=false,canImportExport=false,canMoveBranches=false,canManageDesign=false,canManageAnnouncements=false,saveTimer=null,busy=false,gateMode='login';
 const $=s=>document.querySelector(s);
 function addStyle(){
  const st=document.createElement('style');
@@ -16,6 +16,7 @@ function addStyle(){
  '#previewGate button.primary{background:#8b2534;color:white;border-color:#8b2534}'+
  '#previewGate .tabs{display:flex;gap:8px;margin:14px 0}#previewGate .tabs button{flex:1}'+
  '#previewGate .msg{white-space:pre-wrap;color:#594b3c;min-height:42px}'+
+ '#previewGate .gate-help{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}#previewGate .gate-help button{font-size:13px}'+
  '#previewGate .hidden{display:none!important}'+
  ''+
  '#previewSettings{position:fixed;top:8px;right:10px;z-index:100001;background:#fff;color:#392d22;border:1px solid #b99b6c;border-radius:10px;padding:8px 14px;font:14px Arial;box-shadow:0 2px 8px #0002;display:none}'+
@@ -28,23 +29,34 @@ function addStyle(){
 function gate(){
  let g=$('#previewGate');if(g)return g;
  g=document.createElement('div');g.id='previewGate';
- g.innerHTML='<div class="gate-card" dir="rtl"><h2>🌳 شجرة عائلة الأحمد</h2><p id="gateIntro">مرحباً بك. سجّل الدخول أو أنشئ حساباً جديداً لطلب الانضمام إلى العائلة.</p><div class="tabs"><button id="gateLoginTab" class="primary">تسجيل الدخول</button><button id="gateSignupTab">إنشاء حساب جديد</button></div><div id="gateSignupFields" class="hidden"><input id="gateName" autocomplete="name" placeholder="الاسم الكامل"><input id="gateSignupEmail" type="email" autocomplete="email" placeholder="البريد الإلكتروني"><input id="gateSignupPassword" type="password" autocomplete="new-password" placeholder="كلمة المرور (6 أحرف على الأقل)"></div><div id="gateLoginFields"><input id="gateEmail" type="email" autocomplete="username" placeholder="البريد الإلكتروني"><input id="gatePassword" type="password" autocomplete="current-password" placeholder="كلمة المرور"></div><div><button id="gateSubmit" class="primary">دخول</button></div><p id="gateMsg" class="msg">الدخول متاح للأعضاء المعتمدين فقط.</p></div>';
+ g.innerHTML='<div class="gate-card" dir="rtl"><h2>🌳 شجرة عائلة الأحمد</h2><p id="gateIntro">مرحباً بك. سجّل الدخول أو أنشئ حساباً جديداً لطلب الانضمام إلى العائلة.</p><div class="tabs" id="gateTabs"><button id="gateLoginTab" class="primary">تسجيل الدخول</button><button id="gateSignupTab">إنشاء حساب جديد</button></div><div id="gateSignupFields" class="hidden"><input id="gateName" autocomplete="name" placeholder="الاسم الكامل"><input id="gateSignupEmail" type="email" autocomplete="email" placeholder="البريد الإلكتروني"><input id="gateSignupPassword" type="password" autocomplete="new-password" placeholder="كلمة المرور (6 أحرف على الأقل)"></div><div id="gateLoginFields"><input id="gateEmail" type="email" autocomplete="username" placeholder="البريد الإلكتروني"><input id="gatePassword" type="password" autocomplete="current-password" placeholder="كلمة المرور"></div><div id="gateRecoveryFields" class="hidden"><input id="gateRecoveryEmail" type="email" autocomplete="email" placeholder="البريد الإلكتروني المسجل"><input id="gateNewPassword" type="password" autocomplete="new-password" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)"></div><div><button id="gateSubmit" class="primary">دخول</button></div><div class="gate-help"><button id="gateForgotEmail" type="button">نسيت البريد الإلكتروني؟</button><button id="gateForgotPassword" type="button">نسيت كلمة المرور؟</button><button id="gateBackToLogin" type="button" class="hidden">العودة لتسجيل الدخول</button></div><p id="gateMsg" class="msg">الدخول متاح للأعضاء المعتمدين فقط.</p></div>';
  document.body.append(g);
  $('#gateLoginTab').onclick=()=>mode('login');
  $('#gateSignupTab').onclick=()=>mode('signup');
  $('#gateSubmit').onclick=submit;
+ $('#gateForgotEmail').onclick=()=>{mode('forgotEmail');say('لا يمكن عرض البريد الإلكتروني تلقائياً حفاظاً على خصوصية الحساب. تواصل مع المشرف العام واذكر اسمك الكامل ليتحقق من هويتك ويساعدك في معرفة البريد المسجل.')};
+ $('#gateForgotPassword').onclick=()=>mode('forgotPassword');
+ $('#gateBackToLogin').onclick=()=>mode('login');
  return g;
 }
 function mode(v){
- const signup=v==='signup';
+ gateMode=v;
+ const signup=v==='signup',login=v==='login',recovery=v==='forgotPassword'||v==='recovery';
+ $('#gateTabs').classList.toggle('hidden',!login&&!signup);
  $('#gateSignupFields').classList.toggle('hidden',!signup);
- $('#gateLoginFields').classList.toggle('hidden',signup);
- $('#gateLoginTab').classList.toggle('primary',!signup);
+ $('#gateLoginFields').classList.toggle('hidden',!login);
+ $('#gateRecoveryFields').classList.toggle('hidden',!recovery);
+ $('#gateForgotEmail').classList.toggle('hidden',!login);
+ $('#gateForgotPassword').classList.toggle('hidden',!login);
+ $('#gateBackToLogin').classList.toggle('hidden',login||signup);
+ $('#gateSubmit').classList.toggle('hidden',v==='forgotEmail');
+ $('#gateLoginTab').classList.toggle('primary',login);
  $('#gateSignupTab').classList.toggle('primary',signup);
- $('#gateSubmit').textContent=signup?'إنشاء الحساب':'دخول';
- $('#gateIntro').textContent=signup?'أنشئ حساباً بالبريد الإلكتروني وكلمة المرور. سيبقى طلبك قيد المراجعة حتى موافقة المشرف.':'أدخل بيانات حسابك للدخول إلى شجرة العائلة.';
+ $('#gateSubmit').textContent=signup?'إنشاء الحساب':v==='forgotPassword'?'إرسال رابط الاستعادة':v==='recovery'?'حفظ كلمة المرور الجديدة':'دخول';
+ $('#gateIntro').textContent=signup?'أنشئ حساباً بالبريد الإلكتروني وكلمة المرور. سيبقى طلبك قيد المراجعة حتى موافقة المشرف.':v==='forgotPassword'?'أدخل بريدك الإلكتروني المسجل، وسنرسل إليه رابطاً آمناً لإعادة تعيين كلمة المرور.':v==='recovery'?'أنشئ كلمة مرور جديدة لحسابك.':v==='forgotEmail'?'استعادة البريد الإلكتروني تتم بمساعدة المشرف العام بعد التحقق من هويتك.':'أدخل بيانات حسابك للدخول إلى شجرة العائلة.';
  say('');
 }
+
 function say(t){const e=$('#gateMsg');if(e)e.textContent=t}
 function saveNotice(t,isError){let e=$('#previewSaveNotice');if(!e){e=document.createElement('div');e.id='previewSaveNotice';e.setAttribute('role',isError?'alert':'status');e.style.cssText='position:fixed;z-index:200010;left:50%;bottom:22px;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:12px 18px;border-radius:10px;box-shadow:0 5px 22px #0003;font:14px Tahoma,Arial;text-align:center;direction:rtl';document.body.append(e)}e.textContent=t;e.style.background=isError?'#8b2534':'#276749';e.style.color='#fff';e.style.display='block';clearTimeout(e._timer);e._timer=setTimeout(()=>{e.style.display='none'},6000)}
 function account(show){
@@ -152,10 +164,25 @@ async function verify(){
 }
 async function submit(){
  if(!db)return say('جارٍ الاتصال بالخدمة. أعد المحاولة بعد لحظات.');
- const signup=!$('#gateSignupFields').classList.contains('hidden');
  const button=$('#gateSubmit');button.disabled=true;
  try{
-  if(signup){
+  if(gateMode==='forgotPassword'){
+   const email=$('#gateRecoveryEmail').value.trim();
+   if(!email)return say('أدخل البريد الإلكتروني المسجل.');
+   say('جارٍ إرسال رابط استعادة كلمة المرور...');
+   const r=await db.auth.resetPasswordForEmail(email,{redirectTo:'https://najm2076-a11y.github.io/alahmed-tree-preview/'});
+   if(r.error)throw r.error;
+   say('إذا كان البريد مسجلاً، فستصلك رسالة تحتوي على رابط آمن لإعادة تعيين كلمة المرور. افحص الوارد والبريد غير الهام.');
+  }else if(gateMode==='recovery'){
+   const password=$('#gateNewPassword').value;
+   if(password.length<6)return say('كلمة المرور الجديدة يجب ألا تقل عن 6 أحرف.');
+   say('جارٍ حفظ كلمة المرور الجديدة...');
+   const r=await db.auth.updateUser({password});
+   if(r.error)throw r.error;
+   $('#gateNewPassword').value='';
+   mode('login');
+   say('تم تحديث كلمة المرور. يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.');
+  }else if(gateMode==='signup'){
    const name=$('#gateName').value.trim(),email=$('#gateSignupEmail').value.trim(),password=$('#gateSignupPassword').value;
    if(!name||!email||!password)return say('أدخل الاسم والبريد الإلكتروني وكلمة المرور.');
    if(password.length<6)return say('كلمة المرور يجب ألا تقل عن 6 أحرف.');
@@ -164,7 +191,7 @@ async function submit(){
    if(r.error)throw r.error;
    if(r.data.session){session=r.data.session;await verify()}
    else say('تم إرسال طلب إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد الحساب، ثم سجّل الدخول. سيظل الطلب بانتظار موافقة المشرف.');
-  }else{
+  }else if(gateMode==='login'){
    const email=$('#gateEmail').value.trim(),password=$('#gatePassword').value;
    if(!email||!password)return say('أدخل البريد الإلكتروني وكلمة المرور.');
    say('جارٍ تسجيل الدخول...');
@@ -175,6 +202,7 @@ async function submit(){
  }catch(e){say('تعذر إكمال العملية: '+(e.message||String(e)))}
  finally{button.disabled=false}
 }
+
 async function logout(){
  await db.auth.signOut();session=null;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;canImportExport=false;canMoveBranches=false;canManageDesign=false;canManageAnnouncements=false;
  if(typeof window.__familyTreeSetAdmin==='function')await window.__familyTreeSetAdmin(null,null);
@@ -207,8 +235,9 @@ async function boot(){
   if(!window.supabase)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=resolve;s.onerror=()=>reject(new Error('تعذر تحميل خدمة الاتصال'));document.head.append(s)});
   db=window.supabase.createClient(URL,KEY);
   const r=await db.auth.getSession();session=r.data.session;
-  if(session)await verify();else showGate('سجّل الدخول أو أنشئ حساباً لطلب العضوية.');
-  db.auth.onAuthStateChange((_event,s)=>{session=s;if(!s){isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;showGate('تم تسجيل الخروج.')}else{setTimeout(()=>verify(),0)}});
+   if(session&&window.location.hash.includes('type=recovery')){showGate();mode('recovery');say('أدخل كلمة مرور جديدة لحسابك.')}
+   else if(session)await verify();else showGate('سجّل الدخول أو أنشئ حساباً لطلب العضوية.');
+   db.auth.onAuthStateChange((event,s)=>{session=s;if(event==='PASSWORD_RECOVERY'){showGate();mode('recovery');say('أدخل كلمة مرور جديدة لحسابك.');return}if(!s){isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;showGate('تم تسجيل الخروج.')}else if(event!=='INITIAL_SESSION'){setTimeout(()=>verify(),0)}});
   window.__previewOnLocalSave=()=>{if(!isAdmin&&!canMoveBranches)return;clearTimeout(saveTimer);saveTimer=setTimeout(saveLayout,650)};
   window.__openPreviewLayout=()=>{if(!isAdmin&&!canMoveBranches)return say('لا تملك صلاحية تحريك الأغصان.');if(window.__familyTreeToggleMove)window.__familyTreeToggleMove();say('يمكنك تحريك الأغصان، وسيتم حفظ التنسيق تلقائياً.')};
  }catch(e){console.error(e);showGate('تعذر الاتصال بقاعدة البيانات: '+e.message)}
