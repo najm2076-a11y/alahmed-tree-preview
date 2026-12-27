@@ -37,7 +37,7 @@ function showErr(t){var d=document.getElementById('err');if(!d){d=document.creat
 window.onerror=function(m,u,l){showErr('Error: '+m+' (line '+l+') - tap to dismiss')};
 window.addEventListener('load',function(){setTimeout(function(){if(!window.__ok)showErr('Script did not start. Send this message to the developer:'+String.fromCharCode(10)+navigator.userAgent)},800)});
 </script>
-<style>#previewNotice{position:fixed;top:8px;left:8px;z-index:100000;background:#fff3cd;color:#684d03;border:1px solid #e6c96b;border-radius:9px;padding:7px 12px;font:bold 13px/1.5 Arial,sans-serif;box-shadow:0 2px 8px #0002}</style></head><body><div id="previewNotice">نسخة معاينة تجريبية — لا تحفظ أي تغييرات على بيانات العائلة</div>
+<style>#previewNotice{position:fixed;top:8px;left:8px;z-index:100000;background:#fff3cd;color:#684d03;border:1px solid #e6c96b;border-radius:9px;padding:7px 12px;font:bold 13px/1.5 Arial,sans-serif;box-shadow:0 2px 8px #0002}</style><style>body:not(.preview-authorized)>header,body:not(.preview-authorized)>#vp,body:not(.preview-authorized)>#previewNotice{visibility:hidden!important}body:not(.preview-authorized)>#previewSettings,body:not(.preview-authorized)>#previewSettingsMenu,body:not(.preview-authorized) #faPanel{display:none!important;visibility:hidden!important;pointer-events:none!important}</style></head><body><div id="previewNotice">نسخة معاينة تجريبية — لا تحفظ أي تغييرات على بيانات العائلة</div>
 <header><h1>🌳 شجرة عائلة الأحمد</h1><input id="q" type="search" placeholder="ابحث عن اسم…"><button id="pub" style="display:none">☁ نشر</button><button id="sv2" title="حفظ بمقاس A4">💾 A4</button><button id="io" title="تصدير واستيراد">⇅ حفظ/استيراد</button></header>
 <div id="vp">
 <svg id="sv" xmlns="http://www.w3.org/2000/svg"><defs>
