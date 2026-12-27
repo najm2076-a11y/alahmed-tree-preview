@@ -20,7 +20,7 @@ async function verify(){treeAdmin(false);admin=false;assistantCanApprove=false;a
    const caps=new Map((pp.data||[]).map(x=>[x.permission_key,x.is_enabled]));
    assistantCanApprove=caps.get('approve_members')===true;
    assistantDisplayName=pm.data.display_name||session.user.email;
-   if(assistantCanApprove||caps.get('manage_announcement')===true||caps.get('manage_design')===true){assistantHome(caps);return}
+   if(assistantCanApprove||caps.get('manage_announcement')===true||caps.get('manage_design')===true){const p=$('#faPanel');if(p)p.style.display='none';return}
   }
   say('هذا الحساب لا يملك صلاحية إدارة طلبات العضوية.');return
  }if(r.data.role!=='admin'){say('هذا الحساب لا يملك صلاحية إدارة الموقع.');return}admin=true;assistantCanApprove=false;if(!await treeAdmin(true)){admin=false;throw new Error('تعذر تفعيل صلاحية إدارة الشجرة. حدّث الصفحة ثم أعد تسجيل الدخول.')}if(typeof window.__familyTreeConnectSupabase==='function'){await window.__familyTreeConnectSupabase(db,session.user.id)}else{window.__familyTreePendingSupabase={client:db,userId:session.user.id}}home(r.data.display_name||session.user.email)}catch(e){treeAdmin(false);admin=false;say('خطأ أثناء التحقق من صلاحية المشرف: '+(e?.message||String(e)))}}
