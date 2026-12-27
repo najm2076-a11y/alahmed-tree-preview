@@ -19,7 +19,7 @@ function addStyle(){
  '#previewGate .hidden{display:none!important}'+
  ''+
  '#previewAccount,#previewPrint,#previewDesign,#previewAnnouncements{position:fixed;top:8px;left:8px;z-index:100001;background:#fff;color:#392d22;border:1px solid #b99b6c;border-radius:9px;padding:7px 12px;font:13px Arial;box-shadow:0 2px 8px #0002;display:none}'+
- '#previewPrint{left:112px}#previewDesign{left:225px}#previewAnnouncements{left:340px}'+
+ '#previewPrint{left:112px}#previewDesign{left:225px}#previewAnnouncements{left:395px}'+
  '@media(max-width:700px){#previewAccount,#previewPrint,#previewDesign{top:62px}#previewPrint{left:112px}#previewDesign{left:225px}#previewAnnouncements{top:104px;left:8px}}';
  document.head.append(st);
 }
