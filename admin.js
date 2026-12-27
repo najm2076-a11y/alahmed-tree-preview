@@ -96,15 +96,17 @@ async function memberTreeLinks(b){
  const box=E('section',{},b);
  E('h4',{text:'ربط العضو بشخص من الشجرة'},box);
  E('p',{text:'اختر حساباً معتمداً، ثم ابحث عن اسم الشخص الموجود في الشجرة واربط الحساب به. هذه العملية للمشرف العام فقط.'},box);
- const [mr,pr,lr]=await Promise.all([
+ const [mr,p1,p2,lr]=await Promise.all([
   db.from('preview_members').select('user_id,display_name,role').eq('status','approved').order('display_name'),
-  db.rpc('admin_list_preview_tree_people'),
+  db.rpc('admin_list_preview_tree_people').order('person_name').range(0,999),
+  db.rpc('admin_list_preview_tree_people').order('person_name').range(1000,1999),
   db.from('preview_member_tree_links').select('user_id,person_id')
  ]);
  if(mr.error){E('p',{text:'تعذر تحميل الأعضاء: '+mr.error.message},box);return}
- if(pr.error){E('p',{text:'تعذر تحميل أسماء الشجرة: '+pr.error.message},box);return}
+ if(p1.error){E('p',{text:'تعذر تحميل أسماء الشجرة: '+p1.error.message},box);return}
+ if(p2.error){E('p',{text:'تعذر تحميل بقية أسماء الشجرة: '+p2.error.message},box);return}
  if(lr.error){E('p',{text:'تعذر تحميل روابط الأعضاء: '+lr.error.message},box);return}
- const people=(pr.data||[]).filter(x=>x.person_id&&x.person_name);
+ const people=[...(p1.data||[]),...(p2.data||[])].filter(x=>x.person_id&&x.person_name);
  const links=new Map((lr.data||[]).map(x=>[x.user_id,x.person_id]));
  if(!mr.data.length){E('p',{text:'لا توجد حسابات معتمدة لربطها حالياً.'},box);return}
  if(!people.length){E('p',{text:'لم يتم العثور على أشخاص صالحين في الشجرة.'},box);return}
