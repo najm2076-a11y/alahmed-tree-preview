@@ -2,7 +2,7 @@
 const URL='https://vqruuclzeztweqdryuyl.supabase.co';
 const KEY='sb_publishable_L_ixaWKoGY_gUDbLGweR1w_oQ62Inug';
 const TABLE='family_tree_preview_layout';
-let db=null,session=null,isAdmin=false,isApproved=false,canApproveMembers=false,canPrint=false,canImportExport=false,canManageDesign=false,canManageAnnouncements=false,saveTimer=null,busy=false;
+let db=null,session=null,isAdmin=false,isApproved=false,canApproveMembers=false,canPrint=false,canImportExport=false,canMoveBranches=false,canManageDesign=false,canManageAnnouncements=false,saveTimer=null,busy=false;
 const $=s=>document.querySelector(s);
 function addStyle(){
  const st=document.createElement('style');
@@ -65,6 +65,7 @@ function account(show){
   if(canApproveMembers)add('طلبات العضوية',()=>{if(window.__openAssistantRequests)window.__openAssistantRequests();else alert('لوحة طلبات العضوية لم تجهز بعد. أعد المحاولة.')});
   if(canPrint)add('طباعة الشجرة',()=>{if(window.__familyTreeAdminActions)window.__familyTreeAdminActions.print();else alert('أداة الطباعة لم تجهز بعد. حدّث الصفحة.')});
   if(canImportExport)add('استيراد وتصدير الشجرة',()=>{if(window.__familyTreeAdminActions)window.__familyTreeAdminActions.io();else alert('أداة الاستيراد والتصدير لم تجهز بعد.')});
+  if(canMoveBranches)add('تحريك الأغصان',()=>{if(window.__familyTreeToggleMove)window.__familyTreeToggleMove();else alert('أداة تحريك الأغصان لم تجهز بعد.')});
  }
  if(menu.childElementCount)sep();
  add('تسجيل الخروج',logout);
@@ -115,7 +116,7 @@ async function verify(){
    if(m.status==='rejected'){showGate('نعتذر، لم تتم الموافقة على طلب العضوية. يمكنك التواصل مع المشرف.');return}
    if(m.status!=='approved'){showGate('حالة الحساب غير معروفة. تواصل مع المشرف.');return}
    if(m.role==='assistant'){
-    const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).in('permission_key',['add_children','edit_members','approve_members','approve_member','print','print_tree','import_export','manage_design','manage_announcement']);
+    const p=await db.from('preview_assistant_permissions').select('permission_key,is_enabled').eq('user_id',session.user.id).in('permission_key',['add_children','edit_members','approve_members','approve_member','print','print_tree','import_export','manage_design','manage_announcement','move_branches']);
     if(p.error)throw p.error;
     canAddChildren=!!(p.data||[]).some(x=>x.permission_key==='add_children'&&x.is_enabled);
     canEditMembers=!!(p.data||[]).some(x=>x.permission_key==='edit_members'&&x.is_enabled);
@@ -124,9 +125,10 @@ async function verify(){
     canImportExport=!!(p.data||[]).some(x=>x.permission_key==='import_export'&&x.is_enabled);
     canManageDesign=!!(p.data||[]).some(x=>x.permission_key==='manage_design'&&x.is_enabled);
     canManageAnnouncements=!!(p.data||[]).some(x=>x.permission_key==='manage_announcement'&&x.is_enabled);
+    canMoveBranches=!!(p.data||[]).some(x=>x.permission_key==='move_branches'&&x.is_enabled);
    }
   }
-  if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:canAddChildren,editMembers:canEditMembers,print:canPrint,importExport:isAdmin||canImportExport});
+  if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:canAddChildren,editMembers:canEditMembers,print:canPrint,importExport:isAdmin||canImportExport,moveBranches:canMoveBranches});
   await connectTree();
   isApproved=true;
   showSite();
@@ -163,15 +165,15 @@ async function submit(){
 async function logout(){
  await db.auth.signOut();session=null;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;canImportExport=false;canManageDesign=false;
  if(typeof window.__familyTreeSetAdmin==='function')await window.__familyTreeSetAdmin(null,null);
- if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false,editMembers:false,print:false,importExport:false});
+ if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false,editMembers:false,print:false,importExport:false,moveBranches:false});
  showGate('تم تسجيل الخروج.');
 }
 async function saveLayout(){
- if(!isAdmin||!session||busy)return;
+ if((!isAdmin&&!canMoveBranches)||!session||busy)return;
  busy=true;
  try{
   const data=window.__previewGetLayout();
-  const r=await db.from(TABLE).upsert({id:'main',layout_data:data,updated_by:session.user.id,updated_at:new Date().toISOString()},{onConflict:'id'});
+  const r=isAdmin?await db.from(TABLE).upsert({id:'main',layout_data:data,updated_by:session.user.id,updated_at:new Date().toISOString()},{onConflict:'id'}):await db.rpc('preview_save_layout',{p_layout_data:data});
   if(r.error)throw r.error;
   say('تم حفظ تنسيق الأغصان ومشاركته مع الأعضاء المعتمدين.');
  }catch(e){console.error(e)}
@@ -194,8 +196,8 @@ async function boot(){
   const r=await db.auth.getSession();session=r.data.session;
   if(session)await verify();else showGate('سجّل الدخول أو أنشئ حساباً لطلب العضوية.');
   db.auth.onAuthStateChange((_event,s)=>{session=s;if(!s){isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;showGate('تم تسجيل الخروج.')}else{setTimeout(()=>verify(),0)}});
-  window.__previewOnLocalSave=()=>{if(!isAdmin)return;clearTimeout(saveTimer);saveTimer=setTimeout(saveLayout,650)};
-  window.__openPreviewLayout=()=>{if(!isAdmin)return say('إدارة التنسيق متاحة للمشرف العام فقط.');if(window.__familyTreeToggleMove)window.__familyTreeToggleMove();say('يمكنك تحريك الأغصان، وسيتم حفظ التنسيق تلقائياً.')};
+  window.__previewOnLocalSave=()=>{if(!isAdmin&&!canMoveBranches)return;clearTimeout(saveTimer);saveTimer=setTimeout(saveLayout,650)};
+  window.__openPreviewLayout=()=>{if(!isAdmin&&!canMoveBranches)return say('لا تملك صلاحية تحريك الأغصان.');if(window.__familyTreeToggleMove)window.__familyTreeToggleMove();say('يمكنك تحريك الأغصان، وسيتم حفظ التنسيق تلقائياً.')};
  }catch(e){console.error(e);showGate('تعذر الاتصال بقاعدة البيانات: '+e.message)}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
