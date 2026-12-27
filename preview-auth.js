@@ -18,9 +18,11 @@ function addStyle(){
  '#previewGate .msg{white-space:pre-wrap;color:#594b3c;min-height:42px}'+
  '#previewGate .hidden{display:none!important}'+
  ''+
- '#previewAccount,#previewPrint,#previewDesign,#previewAnnouncements{position:fixed;top:8px;left:8px;z-index:100001;background:#fff;color:#392d22;border:1px solid #b99b6c;border-radius:9px;padding:7px 12px;font:13px Arial;box-shadow:0 2px 8px #0002;display:none}'+
- '#previewPrint{left:112px}#previewDesign{left:225px}#previewAnnouncements{left:395px}'+
- '@media(max-width:700px){#previewAccount,#previewPrint,#previewDesign{top:62px}#previewPrint{left:112px}#previewDesign{left:225px}#previewAnnouncements{top:104px;left:8px}}';
+ '#previewSettings{position:fixed;top:8px;right:10px;z-index:100001;background:#fff;color:#392d22;border:1px solid #b99b6c;border-radius:10px;padding:8px 14px;font:14px Arial;box-shadow:0 2px 8px #0002;display:none}'+
+ '#previewSettingsMenu{position:fixed;top:52px;right:10px;z-index:100002;display:none;min-width:205px;max-width:calc(100vw - 20px);padding:7px;background:#fffdf7;border:1px solid #b99b6c;border-radius:12px;box-shadow:0 8px 24px #0003;direction:rtl}'+
+ '#previewSettingsMenu button{display:block;width:100%;text-align:right;padding:10px 12px;margin:2px 0;border:0;border-radius:7px;background:transparent;color:#392d22;font:14px Arial;cursor:pointer}'+
+ '#previewSettingsMenu button:hover{background:#f1e8d8}#previewSettingsMenu .menu-sep{height:1px;background:#e4d8c5;margin:5px 2px}'+
+ '@media(max-width:700px){#previewSettings{top:8px;right:8px}#previewSettingsMenu{top:52px;right:8px}}';
  document.head.append(st);
 }
 function gate(){
@@ -45,23 +47,28 @@ function mode(v){
 }
 function say(t){const e=$('#gateMsg');if(e)e.textContent=t}
 function account(show){
- let b=$('#previewAccount');
- if(!b){b=document.createElement('button');b.id='previewAccount';b.textContent='تسجيل الخروج';document.body.append(b);b.onclick=logout}
- b.textContent='تسجيل الخروج';
- b.style.display=show?'block':'none';
- let pr=$('#previewPrint');
- if(canPrint){if(!pr){pr=document.createElement('button');pr.id='previewPrint';pr.textContent='طباعة الشجرة';document.body.append(pr)}pr.onclick=()=>{if(window.__familyTreeAdminActions)window.__familyTreeAdminActions.print();else alert('أداة الطباعة لم تجهز بعد. حدّث الصفحة.')};pr.style.display=show?'block':'none'}else if(pr){pr.style.display='none'}
- let io=$('#previewIO');
- if(!isAdmin&&canImportExport){if(!io){io=document.createElement('button');io.id='previewIO';io.textContent='استيراد وتصدير الشجرة';document.body.append(io)}io.onclick=()=>{if(window.__familyTreeAdminActions)window.__familyTreeAdminActions.io();else alert('أداة الاستيراد والتصدير لم تجهز بعد.')};io.style.display=show?'block':'none'}else if(io){io.style.display='none'}
- let ds=$('#previewDesign');if(!isAdmin&&canManageDesign){if(!ds){ds=document.createElement('button');ds.id='previewDesign';ds.textContent='تغيير تصميم الموقع';document.body.append(ds)}ds.onclick=()=>{if(window.__openAssistantDesign)window.__openAssistantDesign();else alert('أداة التصميم لم تجهز بعد. حدّث الصفحة.')};ds.style.display=show?'block':'none'}else if(ds){ds.style.display='none'}
- let ann=$('#previewAnnouncements');
- if(!isAdmin&&canManageAnnouncements){if(!ann){ann=document.createElement('button');ann.id='previewAnnouncements';ann.textContent='المناسبات والإعلانات';document.body.append(ann)}ann.onclick=()=>{if(window.__openAssistantAnnouncements)window.__openAssistantAnnouncements();else alert('إدارة المناسبات لم تجهز بعد. حدّث الصفحة.')};ann.style.display=show?'block':'none'}else if(ann){ann.style.display='none'}
- let q=$('#previewRequests');
- if(canApproveMembers){
-  if(!q){q=document.createElement('button');q.id='previewRequests';q.textContent='طلبات العضوية';document.body.append(q)}
-  q.onclick=()=>{if(window.__openAssistantRequests)window.__openAssistantRequests();else alert('لوحة طلبات العضوية لم تجهز بعد. أعد المحاولة.')};
-  q.style.display=show?'block':'none';
- }else if(q){q.style.display='none'}
+ let gear=$('#previewSettings');
+ if(!gear){gear=document.createElement('button');gear.id='previewSettings';gear.textContent='⚙ الإعدادات';document.body.append(gear)}
+ let menu=$('#previewSettingsMenu');
+ if(!menu){menu=document.createElement('div');menu.id='previewSettingsMenu';document.body.append(menu)}
+ gear.style.display=show?'block':'none';
+ menu.style.display='none';
+ gear.onclick=()=>{menu.style.display=menu.style.display==='block'?'none':'block'};
+ const add=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{menu.style.display='none';fn()};menu.append(b)};
+ const sep=()=>{const d=document.createElement('div');d.className='menu-sep';menu.append(d)};
+ menu.replaceChildren();
+ if(isAdmin){
+  add('لوحة المشرف',()=>{if(window.__openFamilyAdmin)window.__openFamilyAdmin();else alert('لوحة الإدارة لم تجهز بعد. حدّث الصفحة.')});
+ }else{
+  if(canManageDesign)add('تغيير تصميم الموقع',()=>{if(window.__openAssistantDesign)window.__openAssistantDesign();else alert('أداة التصميم لم تجهز بعد. حدّث الصفحة.')});
+  if(canManageAnnouncements)add('المناسبات والإعلانات',()=>{if(window.__openAssistantAnnouncements)window.__openAssistantAnnouncements();else alert('إدارة المناسبات لم تجهز بعد. حدّث الصفحة.')});
+  if(canApproveMembers)add('طلبات العضوية',()=>{if(window.__openAssistantRequests)window.__openAssistantRequests();else alert('لوحة طلبات العضوية لم تجهز بعد. أعد المحاولة.')});
+  if(canPrint)add('طباعة الشجرة',()=>{if(window.__familyTreeAdminActions)window.__familyTreeAdminActions.print();else alert('أداة الطباعة لم تجهز بعد. حدّث الصفحة.')});
+  if(canImportExport)add('استيراد وتصدير الشجرة',()=>{if(window.__familyTreeAdminActions)window.__familyTreeAdminActions.io();else alert('أداة الاستيراد والتصدير لم تجهز بعد.')});
+ }
+ if(menu.childElementCount)sep();
+ add('تسجيل الخروج',logout);
+ document.addEventListener('click',function closeMenu(e){if(!gear.contains(e.target)&&!menu.contains(e.target)){menu.style.display='none'}},{once:false});
 }
 function showGate(t){
  document.body.classList.remove('preview-authorized');
