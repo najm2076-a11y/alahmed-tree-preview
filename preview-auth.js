@@ -46,6 +46,7 @@ function mode(v){
  say('');
 }
 function say(t){const e=$('#gateMsg');if(e)e.textContent=t}
+function saveNotice(t,isError){let e=$('#previewSaveNotice');if(!e){e=document.createElement('div');e.id='previewSaveNotice';e.setAttribute('role',isError?'alert':'status');e.style.cssText='position:fixed;z-index:200010;left:50%;bottom:22px;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:12px 18px;border-radius:10px;box-shadow:0 5px 22px #0003;font:14px Tahoma,Arial;text-align:center;direction:rtl';document.body.append(e)}e.textContent=t;e.style.background=isError?'#8b2534':'#276749';e.style.color='#fff';e.style.display='block';clearTimeout(e._timer);e._timer=setTimeout(()=>{e.style.display='none'},6000)}
 function account(show){
  let gear=$('#previewSettings');
  if(!gear){gear=document.createElement('button');gear.id='previewSettings';gear.textContent='⚙ الإعدادات';document.body.append(gear)}
@@ -176,8 +177,8 @@ async function saveLayout(){
   const data=window.__previewGetLayout();
   const r=isAdmin?await db.from(TABLE).upsert({id:'main',layout_data:data,updated_by:session.user.id,updated_at:new Date().toISOString()},{onConflict:'id'}):await db.rpc('preview_save_layout',{p_layout_data:data});
   if(r.error)throw r.error;
-  say('تم حفظ تنسيق الأغصان ومشاركته مع الأعضاء المعتمدين.');
- }catch(e){console.error(e)}
+  saveNotice('تم حفظ تنسيق الأغصان ومشاركته مع الأعضاء المعتمدين.',false);
+ }catch(e){console.error(e);saveNotice('تعذر حفظ تنسيق الأغصان: '+(e.message||String(e)),true)}
  finally{busy=false}
 }
 function setupAdminSettings(){
