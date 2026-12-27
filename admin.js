@@ -96,24 +96,39 @@ async function memberTreeLinks(b){
  const box=E('section',{},b);
  E('h4',{text:'ربط العضو بشخص من الشجرة'},box);
  E('p',{text:'اختر حساباً معتمداً، ثم ابحث عن اسم الشخص الموجود في الشجرة واربط الحساب به. هذه العملية للمشرف العام فقط.'},box);
- const [mr,p1,p2,lr]=await Promise.all([
+ const [mr,p1,p2,lr,tr]=await Promise.all([
   db.from('preview_members').select('user_id,display_name,role').eq('status','approved').order('display_name'),
   db.rpc('admin_list_preview_tree_people').order('person_name').range(0,999),
   db.rpc('admin_list_preview_tree_people').order('person_name').range(1000,1999),
-  db.from('preview_member_tree_links').select('user_id,person_id')
+  db.from('preview_member_tree_links').select('user_id,person_id'),
+  db.from('family_tree_preview_secure').select('tree_data').eq('id',true).maybeSingle()
  ]);
  if(mr.error){E('p',{text:'تعذر تحميل الأعضاء: '+mr.error.message},box);return}
  if(p1.error){E('p',{text:'تعذر تحميل أسماء الشجرة: '+p1.error.message},box);return}
  if(p2.error){E('p',{text:'تعذر تحميل بقية أسماء الشجرة: '+p2.error.message},box);return}
  if(lr.error){E('p',{text:'تعذر تحميل روابط الأعضاء: '+lr.error.message},box);return}
+ if(tr.error){E('p',{text:'تعذر تحميل تسلسل أسماء الآباء: '+tr.error.message},box);return}
  const people=[...(p1.data||[]),...(p2.data||[])].filter(x=>x.person_id&&x.person_name);
+ const lineage=new Map();
+ const treeRoot=tr.data?.tree_data?.root;
+ if(treeRoot){
+  const ancestors=(treeRoot.anc||[]).slice().reverse().map(x=>typeof x==='string'?{name:x}:x);
+  const visit=(node,parents=[])=>{
+   if(!node||typeof node!=='object')return;
+   const chain=[node,...parents].filter(x=>x&&x.name);
+   if(node.id&&node.name)lineage.set(String(node.id),chain.slice(0,4).map(x=>x.name).join(' — '));
+   (Array.isArray(node.kids)?node.kids:[]).forEach(child=>visit(child,chain));
+  };
+  visit(treeRoot,ancestors);
+ }
+ people.forEach(x=>x.full_name=lineage.get(String(x.person_id))||x.person_name);
  const links=new Map((lr.data||[]).map(x=>[x.user_id,x.person_id]));
  if(!mr.data.length){E('p',{text:'لا توجد حسابات معتمدة لربطها حالياً.'},box);return}
  if(!people.length){E('p',{text:'لم يتم العثور على أشخاص صالحين في الشجرة.'},box);return}
  const member=E('select',{},box);
  E('option',{value:'',text:'اختر العضو المعتمد'},member);
  mr.data.forEach(x=>E('option',{value:x.user_id,text:(x.display_name||'عضو بدون اسم')+(x.role==='assistant'?' — مشرف مساعد':'')},member));
- const search=field(box,'ابحث عن اسم الشخص','text');
+ const search=field(box,'ابحث بالاسم أو اسم الأب أو الجد','text');
  const person=E('select',{},box);
  const current=E('p',{text:'الرابط الحالي: لم يتم اختيار عضو.'},box);
  const info=E('small',{text:'عدد الأشخاص المتاحين: '+people.length},box);
@@ -143,16 +158,16 @@ async function memberTreeLinks(b){
   const selected=person.value;
   person.replaceChildren();
   E('option',{value:'',text:'اختر الشخص من الشجرة'},person);
-  const matches=people.filter(x=>(x.person_name+'').toLocaleLowerCase('ar').includes(q)||x.person_id.toLowerCase().includes(q));
-  matches.forEach(x=>E('option',{value:x.person_id,text:x.person_name+' — '+x.person_id},person));
+  const matches=people.filter(x=>(x.full_name+' '+x.person_name+' '+x.person_id).toLocaleLowerCase('ar').includes(q));
+  matches.forEach(x=>E('option',{value:x.person_id,text:x.full_name+' — '+x.person_id},person));
   if(matches.some(x=>x.person_id===selected))person.value=selected;
-  info.textContent='عدد النتائج: '+matches.length+' من '+people.length;
+  info.textContent='عدد النتائج: '+matches.length+' من '+people.length+' — الاسم ثم الأب ثم الجد ثم جد الأب';
  }
  function updateCurrent(){
   const id=links.get(member.value);
   const found=people.find(x=>x.person_id===id);
   current.textContent=id
-   ? 'الرابط الحالي: '+(found?found.person_name:'شخص غير موجود في القائمة')+' — '+id
+   ? 'الرابط الحالي: '+(found?found.full_name:'شخص غير موجود في القائمة')+' — '+id
    : 'الرابط الحالي: لا يوجد ربط لهذا العضو.';
   if(id&&people.some(x=>x.person_id===id))person.value=id;
   else person.value='';
