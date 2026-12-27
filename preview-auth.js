@@ -79,10 +79,20 @@ function showGate(t){
  if(t)say(t);
 }
 function showSite(){
+ if(!isAdmin){const adminPanel=$('#faPanel');if(adminPanel)adminPanel.style.display='none'}
  document.body.classList.add('preview-authorized');
  gate().style.display='none';
  account(true);
  }
+async function loadInitialDesign(){
+ const r=await db.from('site_settings').select('settings').eq('id',true).maybeSingle();
+ if(r.error)throw r.error;
+ const s=r.data&&r.data.settings;
+ if(!s)return;
+ const colors={bg:'--bg',fg:'--fg',card:'--card',accent:'--ac',border:'--bd',branchTop:'--sky1',branchBottom:'--sky2'};
+ Object.entries(colors).forEach(([k,v])=>{if(s[k])document.documentElement.style.setProperty(v,s[k])});
+ if(s.pageTitle&&document.querySelector('header h1'))document.querySelector('header h1').textContent=s.pageTitle;
+}
 async function loadLayout(){
  const r=await db.from(TABLE).select('layout_data').eq('id','main').maybeSingle();
  if(r.error)throw r.error;
@@ -131,6 +141,7 @@ async function verify(){
    }
   }
   if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:canAddChildren,editMembers:canEditMembers,print:canPrint,importExport:isAdmin||canImportExport,moveBranches:canMoveBranches});
+  await loadInitialDesign();
   await connectTree();
   isApproved=true;
   showSite();
