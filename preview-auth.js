@@ -95,6 +95,7 @@ async function connectTree(){
  await loadLayout();
 }
 async function verify(){
+ isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;canImportExport=false;canMoveBranches=false;canManageDesign=false;canManageAnnouncements=false;
  if(!session){showGate('سجّل الدخول للمتابعة.');return}
  say('جارٍ التحقق من صلاحية الحساب...');
  try{
@@ -163,7 +164,7 @@ async function submit(){
  finally{button.disabled=false}
 }
 async function logout(){
- await db.auth.signOut();session=null;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;canImportExport=false;canManageDesign=false;
+ await db.auth.signOut();session=null;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;canImportExport=false;canMoveBranches=false;canManageDesign=false;canManageAnnouncements=false;
  if(typeof window.__familyTreeSetAdmin==='function')await window.__familyTreeSetAdmin(null,null);
  if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false,editMembers:false,print:false,importExport:false,moveBranches:false});
  showGate('تم تسجيل الخروج.');
