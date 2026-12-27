@@ -80,8 +80,7 @@ function showSite(){
  document.body.classList.add('preview-authorized');
  gate().style.display='none';
  account(true);
- const b=$('#previewSettings');if(b)b.style.display=isAdmin?'block':'none';
-}
+ }
 async function loadLayout(){
  const r=await db.from(TABLE).select('layout_data').eq('id','main').maybeSingle();
  if(r.error)throw r.error;
