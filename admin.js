@@ -140,10 +140,13 @@ async function assistants(b){
      const cb=E('input',{type:'checkbox'},label);
      cb.checked=enabled.get(perm.permission_key)===true;
      E('span',{text:perm.permission_name},label);
+     const status=E('small',{text:'الحالة: محفوظة'},label);
+     status.style.cssText='display:block;font-size:12px;color:#666;white-space:normal;';
      cb.onchange=async()=>{
       const requested=cb.checked;
       cb.disabled=true;
-      say('جارٍ حفظ صلاحية '+perm.permission_name+'...');
+      status.textContent='جارٍ حفظ التغيير...';
+      status.style.color='#8a5a00';
       try{
        const r=await db.rpc('admin_set_preview_member_permission',{
         p_target_user_id:person.user_id,
@@ -164,6 +167,8 @@ async function assistants(b){
        }
        cb.checked=check.data.is_enabled===true;
        enabled.set(perm.permission_key,cb.checked);
+       status.textContent='تم الحفظ والتحقق من قاعدة البيانات.';
+       status.style.color='#198754';
        say('تم حفظ صلاحية '+perm.permission_name+' والتحقق منها في قاعدة البيانات.');
       }catch(e){
        const check=await db.from('preview_assistant_permissions')
@@ -173,6 +178,8 @@ async function assistants(b){
         .maybeSingle();
        if(!check.error&&check.data)cb.checked=check.data.is_enabled===true;
        else cb.checked=!requested;
+       status.textContent='تعذر الحفظ: '+(e?.message||String(e));
+       status.style.color='#b42318';
        say('تعذر تأكيد حفظ الصلاحية: '+(e?.message||String(e)));
       }finally{cb.disabled=false}
      };;
