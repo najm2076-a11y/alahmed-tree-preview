@@ -141,18 +141,41 @@ async function assistants(b){
      cb.checked=enabled.get(perm.permission_key)===true;
      E('span',{text:perm.permission_name},label);
      cb.onchange=async()=>{
+      const requested=cb.checked;
       cb.disabled=true;
+      say('جارٍ حفظ صلاحية '+perm.permission_name+'...');
       try{
        const r=await db.rpc('admin_set_preview_member_permission',{
         p_target_user_id:person.user_id,
         p_permission_key:perm.permission_key,
-        p_enabled:cb.checked
+        p_enabled:requested
        });
        if(r.error)throw r.error;
-       say('تم حفظ إعداد صلاحية '+perm.permission_name+' للمشرف المساعد. لم تُفعّل صلاحية التعديل الفعلية بعد.');
-      }catch(e){cb.checked=!cb.checked;say('تعذر حفظ الصلاحية: '+(e?.message||String(e)))}
-      finally{cb.disabled=false}
-     };
+       if(r.data!==true)throw new Error('لم تؤكد قاعدة البيانات نجاح عملية الحفظ.');
+       const check=await db.from('preview_assistant_permissions')
+        .select('is_enabled')
+        .eq('user_id',person.user_id)
+        .eq('permission_key',perm.permission_key)
+        .maybeSingle();
+       if(check.error)throw check.error;
+       if(!check.data||check.data.is_enabled!==requested){
+        cb.checked=check.data?.is_enabled===true;
+        throw new Error('لم تتطابق القيمة المحفوظة مع الاختيار. القيمة الحالية في قاعدة البيانات: '+(check.data?.is_enabled===true?'مفعّلة':'غير مفعّلة')+'.');
+       }
+       cb.checked=check.data.is_enabled===true;
+       enabled.set(perm.permission_key,cb.checked);
+       say('تم حفظ صلاحية '+perm.permission_name+' والتحقق منها في قاعدة البيانات.');
+      }catch(e){
+       const check=await db.from('preview_assistant_permissions')
+        .select('is_enabled')
+        .eq('user_id',person.user_id)
+        .eq('permission_key',perm.permission_key)
+        .maybeSingle();
+       if(!check.error&&check.data)cb.checked=check.data.is_enabled===true;
+       else cb.checked=!requested;
+       say('تعذر تأكيد حفظ الصلاحية: '+(e?.message||String(e)));
+      }finally{cb.disabled=false}
+     };;
     }
    }
   }
