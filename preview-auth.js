@@ -234,10 +234,12 @@ async function boot(){
  try{
   if(!window.supabase)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=resolve;s.onerror=()=>reject(new Error('تعذر تحميل خدمة الاتصال'));document.head.append(s)});
   db=window.supabase.createClient(URL,KEY);
+  let recoveryPending=false;
+  db.auth.onAuthStateChange((event,s)=>{session=s;if(event==='PASSWORD_RECOVERY'){recoveryPending=true;showGate();mode('recovery');say('أدخل كلمة مرور جديدة لحسابك.');return}if(!s){isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;showGate('تم تسجيل الخروج.')}else if(event!=='INITIAL_SESSION'){setTimeout(()=>verify(),0)}});
   const r=await db.auth.getSession();session=r.data.session;
-   if(session&&window.location.hash.includes('type=recovery')){showGate();mode('recovery');say('أدخل كلمة مرور جديدة لحسابك.')}
-   else if(session)await verify();else showGate('سجّل الدخول أو أنشئ حساباً لطلب العضوية.');
-   db.auth.onAuthStateChange((event,s)=>{session=s;if(event==='PASSWORD_RECOVERY'){showGate();mode('recovery');say('أدخل كلمة مرور جديدة لحسابك.');return}if(!s){isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;showGate('تم تسجيل الخروج.')}else if(event!=='INITIAL_SESSION'){setTimeout(()=>verify(),0)}});
+  const recoveryInUrl=/type=recovery/i.test(window.location.hash+' '+window.location.search);
+  if(recoveryPending||recoveryInUrl){showGate();mode('recovery');say('أدخل كلمة مرور جديدة لحسابك.')}
+  else if(session)await verify();else showGate('سجّل الدخول أو أنشئ حساباً لطلب العضوية.');
   window.__previewOnLocalSave=()=>{if(!isAdmin&&!canMoveBranches)return;clearTimeout(saveTimer);saveTimer=setTimeout(saveLayout,650)};
   window.__openPreviewLayout=()=>{if(!isAdmin&&!canMoveBranches)return say('لا تملك صلاحية تحريك الأغصان.');if(window.__familyTreeToggleMove)window.__familyTreeToggleMove();say('يمكنك تحريك الأغصان، وسيتم حفظ التنسيق تلقائياً.')};
  }catch(e){console.error(e);showGate('تعذر الاتصال بقاعدة البيانات: '+e.message)}
