@@ -28,7 +28,7 @@ function assistantRequests(){
  const p=panel(),b=p.body;clear(b);say('');
  E('h3',{text:'طلبات إنشاء الحساب'},b);
  E('p',{text:'مرحباً '+assistantDisplayName+' — يمكنك مراجعة طلبات العضوية فقط.'},b);
- const requests=E('section',{},b);
+ function members(b){const requests=E('section',{},b);
  async function decide(userId,status,button){
   if((!admin&&!assistantCanApprove)||!session)return say('لا تملك صلاحية مراجعة طلبات العضوية.');
   button.disabled=true;
