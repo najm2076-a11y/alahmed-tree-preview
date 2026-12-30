@@ -103,7 +103,7 @@ async function loadInitialDesign(){
  if(!s)return;
  const colors={bg:'--bg',fg:'--fg',card:'--card',accent:'--ac',border:'--bd',branchTop:'--sky1',branchBottom:'--sky2'};
  Object.entries(colors).forEach(([k,v])=>{if(s[k])document.documentElement.style.setProperty(v,s[k])});
- if(s.pageTitle&&document.querySelector('header h1'))document.querySelector('header h1').textContent=s.pageTitle;
+ if(s.pageTitle&&document.querySelector('header h1'))document.querySelector('header h1').textContent=s.pageTitle;const fs=Math.max(8,Math.min(28,Number(s.nameFontSize)||13));document.documentElement.style.setProperty('--name-font-size',fs+'px');document.documentElement.style.setProperty('--name-font-weight',s.nameFontWeight==='bold'?'700':'400');if(window.__familyTreeSetNameTypography)window.__familyTreeSetNameTypography(fs,s.nameFontWeight);
 }
 async function loadLayout(){
  const r=await db.from(TABLE).select('layout_data').eq('id','main').maybeSingle();
