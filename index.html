@@ -228,8 +228,8 @@ async function assistantEditMode(p){
 }
 function editMode(p){const st={g:p.g||'m',d:!!p.dead},ph={v:p.photo||''},holder=h('div');
  const drawPic=()=>holder.replaceChildren(avatar(ph.v,st.g));window.__pt=d=>{ph.v=d;drawPic();toast('تمت إضافة الصورة — اضغط حفظ')};
- const file=h('input');file.type='file';file.accept='image/*';file.style.cssText='width:100%;font-size:13px';
- const pick=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;toast('جارٍ قراءة الصورة…');readPhoto(f,d=>{ph.v=d;drawPic();toast('تمت إضافة الصورة — اضغط حفظ')})};file.onchange=pick;const cam=h('input');cam.type='file';cam.accept='image/*';cam.setAttribute('capture','environment');cam.style.cssText='width:100%;font-size:13px';cam.onchange=pick;const lab=h('div');lab.style.flex='1';lab.append(h('small','','📷 اختر صورة من المعرض:'),file,h('small','','أو التقط صورة بالكاميرا:'),cam);
+ const file=h('input');file.type='file';file.accept='image/*';file.style.cssText='width:260px;max-width:100%;box-sizing:border-box;font-size:13px';
+ const pick=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;toast('جارٍ قراءة الصورة…');readPhoto(f,d=>{ph.v=d;drawPic();toast('تمت إضافة الصورة — اضغط حفظ')})};file.onchange=pick;const cam=h('input');cam.type='file';cam.accept='image/*';cam.setAttribute('capture','environment');cam.style.cssText='width:260px;max-width:100%;box-sizing:border-box;font-size:13px';cam.onchange=pick;const lab=h('div');lab.style.flex='1';lab.append(h('small','','📷 اختر صورة من المعرض:'),file,h('small','','أو التقط صورة بالكاميرا:'),cam);
  const prev=h('div','prof');prev.append(holder,rowOf(lab,btn('إزالة الصورة',()=>{ph.v='';drawPic()})));
  const fld=(pl,v,t)=>{const i=h(t||'input');i.placeholder=pl;i.value=v||'';return i};
  const nm=fld('الاسم',p.name),tel=fld('رقم الجوال',p.phone),bi=fld('تاريخ الميلاد (مثال: 1400/5/12هـ أو 1980/3/5)',p.birth),de=fld('تاريخ الوفاة',p.death),no=fld('ملاحظات',p.note,'textarea');
