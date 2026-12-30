@@ -28,7 +28,7 @@ function assistantRequests(){
  const p=panel(),b=p.body;clear(b);say('');
  E('h3',{text:'طلبات إنشاء الحساب'},b);
  E('p',{text:'مرحباً '+assistantDisplayName+' — يمكنك مراجعة طلبات العضوية فقط.'},b);
- function members(b){const requests=E('section',{},b);
+ const requests=E('section',{},b);
  async function decide(userId,status,button){
   if((!admin&&!assistantCanApprove)||!session)return say('لا تملك صلاحية مراجعة طلبات العضوية.');
   button.disabled=true;
@@ -59,6 +59,7 @@ function assistantRequests(){
 }
 function assistantHome(caps){let p=panel();p.style.display='flex';let b=p.body;clear(b);say('مرحباً '+assistantDisplayName+' — لوحة المشرف المساعد');let a=E('div',{class:'actions'},b),content=E('div',{},b);if(caps.get('approve_members')===true)btn(a,'طلبات العضوية',()=>assistantRequests());if(caps.get('manage_announcement')===true)btn(a,'المناسبات والإعلانات',()=>{if(window.__openAssistantAnnouncements)window.__openAssistantAnnouncements();else say('تعذر التحقق من صلاحية إدارة المناسبات. أعد تحميل الصفحة.');});if(caps.get('manage_design')===true)btn(a,'تصميم الموقع',()=>assistantDesign());btn(a,'تسجيل الخروج',async()=>{await db.auth.signOut();session=null;admin=false;assistantCanApprove=false;await treeAdmin(false);login()})}
 function home(name){let p=panel(),b=p.body;clear(b);say('مرحباً '+name+' — لوحة المشرف');let a=E('div',{class:'actions'},b),content=E('div',{},b);btn(a,'تصميم الموقع',()=>design(content));btn(a,'المناسبات والإعلانات',()=>events(content));btn(a,'الطباعة والاستيراد والتصدير',()=>treeTools(content));btn(a,'إدارة أعضاء العائلة',()=>members(content));btn(a,'إدارة المشرفين والصلاحيات',()=>assistants(content));btn(a,'سجل التدقيق',()=>audit(content));btn(a,'تسجيل الخروج',async()=>{await db.auth.signOut();session=null;admin=false;await treeAdmin(false);login()});btn(a,'إدارة تنسيق الأغصان',()=>{if(window.__openPreviewLayout)window.__openPreviewLayout();else say('حدّث الصفحة ثم أعد المحاولة.')});}
+function members(b){
  const requests=E('section',{},b);
  async function loadPreviewRequests(){
   clear(requests);
