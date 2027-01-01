@@ -2,7 +2,7 @@
 const URL='https://vqruuclzeztweqdryuyl.supabase.co';
 const KEY='sb_publishable_L_ixaWKoGY_gUDbLGweR1w_oQ62Inug';
 const TABLE='family_tree_preview_layout';
-let db=null,session=null,isAdmin=false,isApproved=false,canApproveMembers=false,canPrint=false,canImportExport=false,canMoveBranches=false,canManageDesign=false,canManageAnnouncements=false,saveTimer=null,busy=false,gateMode='login';
+let db=null,session=null,isAdmin=false,isApproved=false,isGuest=false,canApproveMembers=false,canPrint=false,canImportExport=false,canMoveBranches=false,canManageDesign=false,canManageAnnouncements=false,saveTimer=null,busy=false,gateMode='login';
 const $=s=>document.querySelector(s);
 function addStyle(){
  const st=document.createElement('style');
@@ -64,7 +64,7 @@ function account(show){
  if(!gear){gear=document.createElement('button');gear.id='previewSettings';gear.textContent='⚙ الإعدادات';document.body.append(gear)}
  let menu=$('#previewSettingsMenu');
  if(!menu){menu=document.createElement('div');menu.id='previewSettingsMenu';document.body.append(menu)}
- gear.style.display=show?'block':'none';
+ gear.style.display=show&&!isGuest?'block':'none';
  menu.style.display='none';
  gear.onclick=()=>{menu.style.display=menu.style.display==='block'?'none':'block'};
  const add=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{menu.style.display='none';fn()};menu.append(b)};
@@ -113,12 +113,17 @@ async function loadLayout(){
 async function connectTree(){
  if(typeof window.__familyTreeSetAdmin==='function')await window.__familyTreeSetAdmin(db,isAdmin?'admin':'viewer');
  if(typeof window.__familyTreeConnectSupabase!=='function')throw new Error('ملف الشجرة لم يجهز بعد. حدّث الصفحة.');
- const ok=await window.__familyTreeConnectSupabase(db,session.user.id);
+ const ok=await window.__familyTreeConnectSupabase(db,session?session.user.id:null);
  if(!ok)throw new Error('تعذر تحميل بيانات الشجرة المعتمدة.');
  await loadLayout();
 }
+async function showGuest(){
+ isGuest=true;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;canImportExport=false;canMoveBranches=false;canManageDesign=false;canManageAnnouncements=false;
+ if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false,editMembers:false,print:false,importExport:false,moveBranches:false});
+ try{await connectTree();isApproved=true;showSite()}catch(e){console.error(e);showGate('تعذر تحميل الشجرة للزوار: '+(e.message||String(e)))}
+}
 async function verify(){
- isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;canImportExport=false;canMoveBranches=false;canManageDesign=false;canManageAnnouncements=false;
+ isGuest=false;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;canImportExport=false;canMoveBranches=false;canManageDesign=false;canManageAnnouncements=false;
  if(!session){showGate('سجّل الدخول للمتابعة.');return}
  say('جارٍ التحقق من صلاحية الحساب...');
  try{
@@ -235,11 +240,11 @@ async function boot(){
   if(!window.supabase)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=resolve;s.onerror=()=>reject(new Error('تعذر تحميل خدمة الاتصال'));document.head.append(s)});
   db=window.supabase.createClient(URL,KEY);
   let recoveryPending=false;
-  db.auth.onAuthStateChange((event,s)=>{session=s;if(event==='PASSWORD_RECOVERY'){recoveryPending=true;showGate();mode('recovery');say('أدخل كلمة مرور جديدة لحسابك.');return}if(!s){isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;showGate('تم تسجيل الخروج.')}else if(event!=='INITIAL_SESSION'){setTimeout(()=>verify(),0)}});
+  db.auth.onAuthStateChange((event,s)=>{session=s;if(event==='PASSWORD_RECOVERY'){recoveryPending=true;showGate();mode('recovery');say('أدخل كلمة مرور جديدة لحسابك.');return}if(!s){isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;if(event==='SIGNED_OUT')setTimeout(()=>showGuest(),0)}else if(event!=='INITIAL_SESSION'){setTimeout(()=>verify(),0)}});
   const r=await db.auth.getSession();session=r.data.session;
   const recoveryInUrl=/type=recovery/i.test(window.location.hash+' '+window.location.search);
   if(recoveryPending||recoveryInUrl){showGate();mode('recovery');say('أدخل كلمة مرور جديدة لحسابك.')}
-  else if(session)await verify();else showGate('سجّل الدخول أو أنشئ حساباً لطلب العضوية.');
+  else if(session)await verify();else await showGuest();
   window.__previewOnLocalSave=()=>{if(!isAdmin&&!canMoveBranches)return;clearTimeout(saveTimer);saveTimer=setTimeout(saveLayout,650)};
   window.__openPreviewLayout=()=>{if(!isAdmin&&!canMoveBranches)return say('لا تملك صلاحية تحريك الأغصان.');if(window.__familyTreeToggleMove)window.__familyTreeToggleMove();say('يمكنك تحريك الأغصان، وسيتم حفظ التنسيق تلقائياً.')};
  }catch(e){console.error(e);showGate('تعذر الاتصال بقاعدة البيانات: '+e.message)}
