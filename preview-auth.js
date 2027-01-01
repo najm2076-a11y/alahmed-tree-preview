@@ -8,7 +8,7 @@ function addStyle(){
  const st=document.createElement('style');
  st.textContent=
  'body:not(.preview-authorized)>header,body:not(.preview-authorized)>#vp,body:not(.preview-authorized)>#previewNotice{visibility:hidden}'+
- '#previewGate{position:fixed;inset:0;z-index:200000;background:linear-gradient(145deg,#f5efe3,#e5f0e8);display:flex;align-items:center;justify-content:center;padding:18px;font-family:Tahoma,Arial,sans-serif;color:#35291f}'+
+ '#previewGate{position:fixed;inset:0;z-index:200000;background:linear-gradient(145deg,#f5efe3,#e5f0e8);display:none;align-items:center;justify-content:center;padding:18px;font-family:Tahoma,Arial,sans-serif;color:#35291f}'+
  '#previewGate .gate-card{width:min(440px,100%);background:#fffdf7;border:1px solid #d7c6a7;border-radius:18px;padding:24px;box-shadow:0 12px 40px #392b1d22;text-align:right}'+
  '#previewGate h2{margin:0 0 8px;color:#8b2534;font-size:22px}#previewGate p{line-height:1.8;font-size:14px}'+
  '#previewGate input{width:100%;box-sizing:border-box;margin:7px 0;padding:12px;border:1px solid #d6c8b5;border-radius:9px;font:15px Tahoma,Arial}'+
