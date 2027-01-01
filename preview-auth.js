@@ -118,9 +118,11 @@ async function connectTree(){
  await loadLayout();
 }
 async function showGuest(){
- isGuest=true;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;canImportExport=false;canMoveBranches=false;canManageDesign=false;canManageAnnouncements=false;
+ isGuest=true;isAdmin=false;isApproved=false;
+ const guestGate=gate();guestGate.style.display='none';
+ let loader=$('#previewGuestLoading');if(!loader){loader=document.createElement('div');loader.id='previewGuestLoading';loader.textContent='جارٍ تحميل شجرة العائلة...';loader.style.cssText='position:fixed;inset:0;z-index:199999;display:flex;align-items:center;justify-content:center;background:#f5efe3;color:#594b3c;font:16px Tahoma,Arial;direction:rtl';document.body.append(loader)}else loader.style.display='flex';canApproveMembers=false;canPrint=false;canImportExport=false;canMoveBranches=false;canManageDesign=false;canManageAnnouncements=false;
  if(typeof window.__familyTreeSetCapabilities==='function')window.__familyTreeSetCapabilities({addChildren:false,editMembers:false,print:false,importExport:false,moveBranches:false});
- try{await connectTree();isApproved=true;showSite()}catch(e){console.error(e);showGate('تعذر تحميل الشجرة للزوار: '+(e.message||String(e)))}
+ try{await connectTree();isApproved=true;showSite();const loader=$('#previewGuestLoading');if(loader)loader.remove()}catch(e){console.error(e);const loader=$('#previewGuestLoading');if(loader)loader.remove();showGate('تعذر تحميل الشجرة للزوار: '+(e.message||String(e)))}
 }
 async function verify(){
  isGuest=false;isAdmin=false;isApproved=false;canApproveMembers=false;canPrint=false;canImportExport=false;canMoveBranches=false;canManageDesign=false;canManageAnnouncements=false;
