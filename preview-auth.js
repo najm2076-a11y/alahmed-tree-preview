@@ -19,6 +19,7 @@ function addStyle(){
  '#previewGate .gate-help{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}#previewGate .gate-help button{font-size:13px}'+
  '#previewGate .hidden{display:none!important}'+
  ''+
+ '#previewGuestLogin{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:100000;background:#fffdf7;color:#392d22;border:1px solid #b99b6c;border-radius:22px;padding:10px 16px;font:14px Tahoma,Arial;box-shadow:0 3px 12px #0003;display:none;cursor:pointer}'+
  '#previewSettings{position:fixed;top:8px;right:10px;z-index:100001;background:#fff;color:#392d22;border:1px solid #b99b6c;border-radius:10px;padding:8px 14px;font:14px Arial;box-shadow:0 2px 8px #0002;display:none}'+
  '#previewSettingsMenu{position:fixed;top:52px;right:10px;z-index:100002;display:none;min-width:205px;max-width:calc(100vw - 20px);padding:7px;background:#fffdf7;border:1px solid #b99b6c;border-radius:12px;box-shadow:0 8px 24px #0003;direction:rtl}'+
  '#previewSettingsMenu button{display:block;width:100%;text-align:right;padding:10px 12px;margin:2px 0;border:0;border-radius:7px;background:transparent;color:#392d22;font:14px Arial;cursor:pointer}'+
@@ -84,13 +85,20 @@ function account(show){
  add('تسجيل الخروج',logout);
  document.addEventListener('click',function closeMenu(e){if(!gear.contains(e.target)&&!menu.contains(e.target)){menu.style.display='none'}},{once:false});
 }
+function guestLoginButton(show){
+ let b=$('#previewGuestLogin');
+ if(!b){b=document.createElement('button');b.id='previewGuestLogin';b.type='button';b.textContent='🔐 دخول المشرف';b.onclick=()=>{isGuest=false;showGate('أدخل بريد المشرف وكلمة المرور.');mode('login')};document.body.append(b)}
+ b.style.display=show?'block':'none';
+}
 function showGate(t){
+ guestLoginButton(false);
  document.body.classList.remove('preview-authorized');
  gate().style.display='flex';
  account(false);
  if(t)say(t);
 }
 function showSite(){
+ guestLoginButton(isGuest);
  if(!isAdmin){const adminPanel=$('#faPanel');if(adminPanel)adminPanel.style.display='none'}
  document.body.classList.add('preview-authorized');
  gate().style.display='none';
