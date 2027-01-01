@@ -145,6 +145,7 @@ function open(id){const p=map[id];if(!p)return;sel=id;render();
  if(p.phone){const d=h('div','','📞 الجوال: '),a=h('a','',p.phone);a.href='tel:'+latin(p.phone);a.dir='ltr';d.append(a);det.append(d)}
  if(p.birth)row('🎂','تاريخ الميلاد',p.birth);
  if(p.dead&&p.death)row('🕊️','تاريخ الوفاة',p.death);
+ if(p.dead&&p.graveNumber)row('⚰️','رقم القبر',p.graveNumber);
  if(p.note)row('📝','ملاحظات',p.note);
  if(!det.children.length)det.append(h('small','',(RO?'لا توجد معلومات مسجلة.':'لا توجد معلومات بعد — اضغط «تعديل المعلومات» لإضافة صورة ورقم جوال وتواريخ وملاحظات.')));
  if(RO){
@@ -199,7 +200,7 @@ async function assistantEditMode(p){
  if(!RO||!CAN_EDIT_MEMBERS||!SB)return toast('صلاحية تعديل البيانات غير متاحة');
  const st={g:p.g||'m',d:!!p.dead};
  const fld=(pl,v,t)=>{const i=h(t||'input');i.placeholder=pl;i.value=v||'';return i};
- const nm=fld('الاسم',p.name),tel=fld('رقم الجوال',p.phone),bi=fld('تاريخ الميلاد',p.birth),de=fld('تاريخ الوفاة',p.death),no=fld('ملاحظات',p.note,'textarea');
+ const nm=fld('الاسم',p.name),tel=fld('رقم الجوال',p.phone),bi=fld('تاريخ الميلاد',p.birth),de=fld('تاريخ الوفاة',p.death),grave=fld('رقم القبر',p.graveNumber),no=fld('ملاحظات',p.note,'textarea');
  no.rows=2;tel.type='tel';tel.dir='ltr';
  const [c1,c2]=chipsUI(st,()=>{de.style.display=st.d?'':'none'});
  de.style.display=st.d?'':'none';
@@ -210,7 +211,7 @@ async function assistantEditMode(p){
   try{
    const result=await SB.rpc('preview_edit_member',{
     p_person_id:String(p.id),p_name:name,p_gender:st.g,p_is_deceased:st.d,
-    p_phone:tel.value.trim(),p_birth:bi.value.trim(),p_death:st.d?de.value.trim():'',p_note:no.value.trim()
+    p_phone:tel.value.trim(),p_birth:bi.value.trim(),p_death:st.d?de.value.trim():'',p_grave_number:st.d?grave.value.trim():'',p_note:no.value.trim()
    });
    if(result.error)throw result.error;
    const q=await SB.from('family_tree_preview_secure').select('tree_data').eq('id',true).maybeSingle();
@@ -223,7 +224,7 @@ async function assistantEditMode(p){
  });
  setSheet(h('b','','تعديل بيانات: '+p.name),
   h('small','','يمكنك تعديل المعلومات الشخصية فقط. لا يمكن تغيير صلة القرابة أو حذف الشخص. الصور غير مشمولة حالياً.'),
-  nm,c1,c2,tel,bi,de,no,
+  nm,c1,c2,tel,bi,de,grave,no,
   rowOf(saveBtn,btn('إلغاء',()=>open(p.id))));
 }
 function editMode(p){const st={g:p.g||'m',d:!!p.dead},ph={v:p.photo||''},holder=h('div');
@@ -232,16 +233,16 @@ function editMode(p){const st={g:p.g||'m',d:!!p.dead},ph={v:p.photo||''},holder=
  const pick=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;toast('جارٍ قراءة الصورة…');readPhoto(f,d=>{ph.v=d;drawPic();toast('تمت إضافة الصورة — اضغط حفظ')})};file.onchange=pick;const cam=h('input');cam.type='file';cam.accept='image/*';cam.setAttribute('capture','environment');cam.style.cssText='width:260px;max-width:100%;box-sizing:border-box;font-size:13px';cam.onchange=pick;const lab=h('div');lab.style.flex='1';lab.append(h('small','','📷 اختر صورة من المعرض:'),file,h('small','','أو التقط صورة بالكاميرا:'),cam);
  const prev=h('div','prof');prev.append(holder,rowOf(lab,btn('إزالة الصورة',()=>{ph.v='';drawPic()})));
  const fld=(pl,v,t)=>{const i=h(t||'input');i.placeholder=pl;i.value=v||'';return i};
- const nm=fld('الاسم',p.name),tel=fld('رقم الجوال',p.phone),bi=fld('تاريخ الميلاد (مثال: 1400/5/12هـ أو 1980/3/5)',p.birth),de=fld('تاريخ الوفاة',p.death),no=fld('ملاحظات',p.note,'textarea');
- nm.className='field-name';tel.className='field-phone';bi.className='field-date';de.className='field-date';no.className='field-notes';no.rows=2;tel.type='tel';tel.dir='ltr';
+ const nm=fld('الاسم',p.name),tel=fld('رقم الجوال',p.phone),bi=fld('تاريخ الميلاد (مثال: 1400/5/12هـ أو 1980/3/5)',p.birth),de=fld('تاريخ الوفاة',p.death),grave=fld('رقم القبر',p.graveNumber),no=fld('ملاحظات',p.note,'textarea');
+ nm.className='field-name';tel.className='field-phone';bi.className='field-date';de.className='field-date';grave.className='field-date';no.className='field-notes';no.rows=2;tel.type='tel';tel.dir='ltr';
  const [c1,c2]=chipsUI(st,()=>{de.style.display=st.d?'':'none';drawPic()});de.style.display=st.d?'':'none';drawPic();
  const commit=()=>{const v=nm.value.trim();if(!v){toast('اكتب الاسم أولًا');return false}
-  Object.assign(p,{name:v,g:st.g,dead:st.d,phone:tel.value.trim(),birth:bi.value.trim(),death:st.d?de.value.trim():'',note:no.value.trim(),photo:ph.v});
+  Object.assign(p,{name:v,g:st.g,dead:st.d,phone:tel.value.trim(),birth:bi.value.trim(),death:st.d?de.value.trim():'',graveNumber:st.d?grave.value.trim():'',note:no.value.trim(),photo:ph.v});
   if(!ph.v)delete p.photo;save();return true};
  const rw=rowOf(btn('حفظ',()=>{if(commit())open(p.id)},'pri'));
  rw.append(btn('＋ إضافة ابن/بنت',()=>{if(commit())addMode(p)}),btn('＋ إضافة أب',()=>{if(commit())fatherMode(p)}));
  rw.append(btn('إلغاء',()=>open(p.id)));
- setSheet(prev,nm,c1,c2,tel,bi,de,no,rw)}
+ setSheet(prev,nm,c1,c2,tel,bi,de,grave,no,rw)}
 // تحريك وتكبير
 const ptr=new Map();let d0=0,sx=0,sy=0,moveMode=false,single=false,rotateMode=false,rotateLabelMode=false,selectedLabel=null,drag=null,raf=0,tapId=null,undoLayout=null,undoHistory=[],pendingUndo=null;try{undoHistory=JSON.parse(localStorage.getItem('familyTreeUndoHistory')||'[]');if(!Array.isArray(undoHistory))undoHistory=[];if(!undoHistory.length){const old=JSON.parse(localStorage.getItem('familyTreeUndoLayout')||'null');if(old&&old.nodes)undoHistory=[old]}}catch(e){undoHistory=[]}
 vp.addEventListener('pointerdown',e=>{ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=false;sx=e.clientX;sy=e.clientY;
